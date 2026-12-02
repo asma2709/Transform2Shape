@@ -1,0 +1,286 @@
+import importlib
+import sys
+import threading
+from pathlib import Path
+from typing import Any, Optional
+
+import cv2
+import httpx
+import numpy as np
+import trimesh
+from PIL import Image
+
+from app.config import settings
+
+
+class ModelNotConfiguredError(RuntimeError):
+    """Raised when no pretrained 3D reconstruction model or endpoint is configured."""
+
+
+_model_lock = threading.Lock()
+_inference_lock = threading.Lock()
+_cached_triposr_model: Optional[Any] = None
+_cached_triposr_device: Optional[str] = None
+
+
+def is_ai_model_configured() -> bool:
+    """Return True only when TripoSR (local) or remote_triposr (Cloud GPU) is configured."""
+    backend = settings.ai_model_backend.strip().lower()
+    if backend == "triposr":
+        return True
+    if backend == "remote_triposr":
+        return bool(settings.remote_ai_url.strip())
+    return False
+
+
+def clear_cached_model() -> None:
+    """Clear the cached singleton model (useful in tests)."""
+    global _cached_triposr_model, _cached_triposr_device
+    with _model_lock:
+        _cached_triposr_model = None
+        _cached_triposr_device = None
+
+
+def preprocess_image(image_path: Path, max_dimension: int = 512) -> Image.Image:
+    """
+    Load and preprocess the input image using OpenCV and Pillow.
+    Resizes to `max_dimension` to bound GPU memory, removes background if `rembg`
+    is installed, and composites onto a neutral gray background for TripoSR.
+    """
+    bgr = cv2.imread(str(image_path), cv2.IMREAD_COLOR)
+    if bgr is None:
+        raise ValueError(f"Failed to read uploaded image at {image_path}")
+
+    rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+    if rgb.size == 0 or not isinstance(rgb, np.ndarray):
+        raise ValueError("Preprocessed image array is empty.")
+
+    h, w = rgb.shape[:2]
+    longest = max(h, w)
+    if longest > max_dimension:
+        scale = max_dimension / float(longest)
+        new_w = max(1, int(round(w * scale)))
+        new_h = max(1, int(round(h * scale)))
+        rgb = cv2.resize(rgb, (new_w, new_h), interpolation=cv2.INTER_AREA)
+
+    pil_image = Image.fromarray(rgb)
+
+    # Optional background removal via rembg (recommended for TripoSR quality)
+    try:
+        rembg_module = importlib.import_module("rembg")
+        rgba = rembg_module.remove(pil_image)
+        if isinstance(rgba, Image.Image) and rgba.mode == "RGBA":
+            bg = Image.new("RGBA", rgba.size, (127, 127, 127, 255))
+            composited = Image.alpha_composite(bg, rgba).convert("RGB")
+            return composited
+    except ImportError:
+        pass
+
+    return pil_image
+
+
+def _ensure_torchmcubes_shim() -> None:
+    """
+    Provide a pure-Python marching_cubes fallback using scikit-image when
+    `torchmcubes` is not installed (e.g. Windows without MSVC Build Tools).
+    """
+    if "torchmcubes" in sys.modules:
+        return
+    try:
+        importlib.import_module("torchmcubes")
+        return
+    except ImportError:
+        pass
+
+    import types
+    import torch
+    from skimage.measure import marching_cubes as sk_marching_cubes
+
+    shim = types.ModuleType("torchmcubes")
+
+    def marching_cubes(volume: torch.Tensor, level: float = 0.0):
+        vol_np = volume.detach().cpu().numpy()
+        verts, faces, _, _ = sk_marching_cubes(vol_np, level=float(level))
+        # TripoSR's MarchingCubeHelper swaps [2, 1, 0], so pre-swap to preserve (x, y, z)
+        verts = np.ascontiguousarray(verts[:, [2, 1, 0]], dtype=np.float32)
+        faces = np.ascontiguousarray(faces, dtype=np.int64)
+        return torch.from_numpy(verts).to(volume.device), torch.from_numpy(faces).to(volume.device)
+
+    shim.marching_cubes = marching_cubes
+    sys.modules["torchmcubes"] = shim
+
+
+def _import_tsr_class() -> Any:
+    """Import TripoSR's `TSR` class from installed package or TRIPOSR_REPO_PATH."""
+    _ensure_torchmcubes_shim()
+
+    repo_path = settings.triposr_repo_path.strip()
+    if repo_path:
+        candidate = Path(repo_path)
+        if not candidate.is_absolute():
+            candidate = Path(__file__).resolve().parent.parent.parent / candidate
+        resolved = str(candidate.resolve())
+        if resolved not in sys.path:
+            sys.path.insert(0, resolved)
+
+    try:
+        tsr_system = importlib.import_module("tsr.system")
+        return tsr_system.TSR
+    except ImportError as exc:
+        raise ModelNotConfiguredError(
+            "TripoSR (`tsr`) is not installed. Clone VAST-AI-Research/TripoSR, "
+            "set TRIPOSR_REPO_PATH in backend/.env, and install PyTorch + TripoSR dependencies."
+        ) from exc
+
+
+def _resolve_device(torch_module: Any) -> str:
+    requested = settings.ai_device.strip().lower()
+    if requested.startswith("cuda") and torch_module.cuda.is_available():
+        return requested
+    return "cpu"
+
+
+def _get_triposr_model() -> tuple[Any, str, Any]:
+    """
+    Load pretrained TripoSR weights once and cache the model instance for reuse
+    across all subsequent generation requests.
+    """
+    global _cached_triposr_model, _cached_triposr_device
+
+    try:
+        torch_module = importlib.import_module("torch")
+    except ImportError as exc:
+        raise ModelNotConfiguredError(
+            "PyTorch (`torch`) is not installed in backend/.venv. "
+            "Install PyTorch before enabling local TripoSR inference."
+        ) from exc
+
+    with _model_lock:
+        if _cached_triposr_model is not None and _cached_triposr_device is not None:
+            return _cached_triposr_model, _cached_triposr_device, torch_module
+
+        TSR = _import_tsr_class()
+        device = _resolve_device(torch_module)
+
+        model = TSR.from_pretrained(
+            settings.triposr_model_id,
+            config_name="config.yaml",
+            weight_name="model.ckpt",
+        )
+        model.renderer.set_chunk_size(settings.triposr_chunk_size)
+
+        if device.startswith("cuda") and settings.triposr_use_fp16:
+            model.to(device=device, dtype=torch_module.float16)
+        else:
+            model.to(device=device)
+
+        model.eval()
+        _cached_triposr_model = model
+        _cached_triposr_device = device
+        return model, device, torch_module
+
+
+def _run_triposr_inference(pil_image: Image.Image, output_glb_path: Path) -> None:
+    """
+    Run local TripoSR inference using the cached singleton model and export
+    a textured (vertex-colored) GLB mesh to `output_glb_path`.
+    """
+    model, device, torch_module = _get_triposr_model()
+
+    with _inference_lock:
+        try:
+            with torch_module.no_grad():
+                if device.startswith("cuda") and settings.triposr_use_fp16:
+                    with torch_module.autocast(device_type="cuda", dtype=torch_module.float16):
+                        scene_codes = model([pil_image], device=device)
+                else:
+                    scene_codes = model([pil_image], device=device)
+
+                meshes = model.extract_mesh(
+                    scene_codes,
+                    has_vertex_color=True,
+                    resolution=settings.triposr_mc_resolution,
+                )
+
+            if not meshes:
+                raise RuntimeError("TripoSR returned no 3D meshes.")
+
+            meshes[0].export(str(output_glb_path), file_type="glb")
+        except RuntimeError as exc:
+            if "out of memory" in str(exc).lower():
+                raise RuntimeError(
+                    "GPU ran out of VRAM during TripoSR inference (4 GB VRAM limit). "
+                    "Close GPU-heavy apps, set AI_DEVICE=cpu, or switch to AI_MODEL_BACKEND=remote_triposr."
+                ) from exc
+            raise
+        finally:
+            if device.startswith("cuda") and torch_module.cuda.is_available():
+                torch_module.cuda.empty_cache()
+
+
+def _run_remote_triposr_inference(image_path: Path, output_glb_path: Path) -> None:
+    """
+    Send the preprocessed image to a remote Cloud GPU TripoSR endpoint
+    (e.g., Google Colab T4 / RunPod / Modal) and save the returned GLB file.
+    """
+    endpoint = settings.remote_ai_url.strip()
+    if not endpoint:
+        raise ModelNotConfiguredError(
+            "REMOTE_AI_URL is not set. Configure your Cloud GPU TripoSR endpoint URL in backend/.env."
+        )
+
+    pil_image = preprocess_image(image_path)
+    temp_png_path = output_glb_path.with_suffix(".input.png")
+    pil_image.save(temp_png_path, format="PNG")
+
+    try:
+        with temp_png_path.open("rb") as img_file:
+            response = httpx.post(
+                endpoint,
+                files={"file": ("input.png", img_file, "image/png")},
+                timeout=settings.remote_ai_timeout,
+            )
+        response.raise_for_status()
+        if not response.content:
+            raise RuntimeError("Remote AI endpoint returned an empty response.")
+        output_glb_path.write_bytes(response.content)
+    except httpx.HTTPError as exc:
+        raise RuntimeError(f"Remote Cloud GPU TripoSR request failed: {exc}") from exc
+    finally:
+        if temp_png_path.is_file():
+            temp_png_path.unlink(missing_ok=True)
+
+
+def validate_generated_glb(glb_path: Path) -> None:
+    """Verify the generated GLB file exists, is non-empty, and loads via Trimesh."""
+    if not glb_path.is_file() or glb_path.stat().st_size == 0:
+        raise RuntimeError("AI inference finished without producing a valid GLB file.")
+
+    loaded = trimesh.load(str(glb_path), file_type="glb")
+    if loaded is None:
+        raise RuntimeError("Generated GLB file could not be parsed by Trimesh.")
+
+
+def generate_3d_from_image(image_path: Path, output_glb_path: Path) -> Path:
+    """
+    Main entry point called by the background worker to reconstruct a 3D GLB model
+    from a 2D object image. Never creates fake or placeholder 3D models.
+    """
+    backend = settings.ai_model_backend.strip().lower()
+    if backend == "none" or not is_ai_model_configured():
+        raise ModelNotConfiguredError(
+            "AI 3D reconstruction model is not configured yet. "
+            "Set AI_MODEL_BACKEND=triposr (local) or AI_MODEL_BACKEND=remote_triposr (Cloud GPU) "
+            "in backend/.env."
+        )
+
+    output_glb_path.parent.mkdir(parents=True, exist_ok=True)
+
+    if backend == "triposr":
+        pil_image = preprocess_image(image_path)
+        _run_triposr_inference(pil_image, output_glb_path)
+    elif backend == "remote_triposr":
+        _run_remote_triposr_inference(image_path, output_glb_path)
+
+    validate_generated_glb(output_glb_path)
+    return output_glb_path

@@ -1,0 +1,74 @@
+from pathlib import Path
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BACKEND_ROOT = Path(__file__).resolve().parent.parent
+
+
+class Settings(BaseSettings):
+    host: str = "0.0.0.0"
+    port: int = 8000
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    max_upload_size_mb: int = 10
+    upload_dir: str = "uploads"
+    output_dir: str = "outputs"
+    storage_backend: str = "local"
+
+    # Supabase Auth & Database Configuration
+    supabase_url: str = ""
+    supabase_service_role_key: str = ""
+    supabase_jwt_secret: str = ""
+    # "auto" (use Supabase JWT if configured, else local_dev), "supabase", or "local_dev"
+    auth_mode: str = "auto"
+
+    # AI Inference Configuration
+    # Supported values: "none", "triposr", "remote_triposr"
+    ai_model_backend: str = "none"
+    ai_device: str = "cuda"
+
+    # Local TripoSR settings (tuned for low-VRAM GPUs such as 4 GB RTX 3050)
+    triposr_model_id: str = "stabilityai/TripoSR"
+    triposr_repo_path: str = ""
+    triposr_chunk_size: int = 4096
+    triposr_mc_resolution: int = 192
+    triposr_use_fp16: bool = True
+
+    # Remote Cloud GPU TripoSR endpoint (e.g., Google Colab T4 / RunPod / Modal)
+    remote_ai_url: str = ""
+    remote_ai_timeout: int = 180
+
+    model_config = SettingsConfigDict(
+        env_file=str(BACKEND_ROOT / ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def max_upload_size_bytes(self) -> int:
+        return self.max_upload_size_mb * 1024 * 1024
+
+    @property
+    def upload_path(self) -> Path:
+        p = Path(self.upload_dir)
+        return p if p.is_absolute() else BACKEND_ROOT / p
+
+    @property
+    def output_path(self) -> Path:
+        p = Path(self.output_dir)
+        return p if p.is_absolute() else BACKEND_ROOT / p
+
+    @property
+    def is_supabase_auth_configured(self) -> bool:
+        return bool(self.supabase_url.strip() and self.supabase_jwt_secret.strip())
+
+    @property
+    def is_supabase_db_configured(self) -> bool:
+        return bool(self.supabase_url.strip() and self.supabase_service_role_key.strip())
+
+
+settings = Settings()
+settings.upload_path.mkdir(parents=True, exist_ok=True)
+settings.output_path.mkdir(parents=True, exist_ok=True)

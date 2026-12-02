@@ -1,0 +1,88 @@
+from typing import Literal, Optional
+from pydantic import BaseModel, Field
+
+
+JobState = Literal["queued", "processing", "completed", "failed"]
+ProjectState = Literal["uploaded", "queued", "processing", "completed", "failed"]
+
+
+class HealthResponse(BaseModel):
+    status: str
+    service: str
+    ai_model_configured: bool
+    ai_model_backend: str
+    auth_configured: bool
+    database_configured: bool
+    persistence_mode: str
+
+
+class ImageAnalysisResult(BaseModel):
+    width: int
+    height: int
+    aspect_ratio: float
+    dominant_colors: list[str] = Field(default_factory=list)
+    brightness: str
+    edge_complexity: str
+    semantic_recognition_available: bool = False
+    object_name: Optional[str] = None
+    object_description: str
+
+
+class UploadResponse(BaseModel):
+    image_id: str
+    project_id: str
+    filename: str
+    content_type: str
+    size_bytes: int
+    image_url: str
+    analysis: Optional[ImageAnalysisResult] = None
+
+
+class GenerateRequest(BaseModel):
+    image_id: str
+    project_id: Optional[str] = None
+    filename: Optional[str] = None
+
+
+class GenerateResponse(BaseModel):
+    job_id: str
+    project_id: str
+    image_id: str
+    status: JobState
+    current_stage: str
+    message: str
+
+
+class JobStatusResponse(BaseModel):
+    job_id: str
+    project_id: str
+    image_id: str
+    status: JobState
+    current_stage: str
+    message: str
+    error: Optional[str] = None
+
+
+class ProjectResponse(BaseModel):
+    id: str
+    user_id: str
+    project_name: str
+    original_image_id: str
+    original_image_url: str
+    object_name: Optional[str] = None
+    object_description: Optional[str] = None
+    dominant_colors: list[str] = Field(default_factory=list)
+    generation_status: ProjectState
+    latest_job_id: Optional[str] = None
+    current_stage: Optional[str] = None
+    error_message: Optional[str] = None
+    supported_exports: list[str] = Field(default_factory=list)
+    created_at: str
+    updated_at: str
+
+
+class ProjectListResponse(BaseModel):
+    items: list[ProjectResponse]
+    total: int
+    page: int
+    page_size: int
