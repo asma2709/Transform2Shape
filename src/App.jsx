@@ -33,14 +33,7 @@ export default function App() {
               </ProtectedRoute>
             }
           />
-          <Route
-            path="/create"
-            element={
-              <ProtectedRoute>
-                <CreateModel />
-              </ProtectedRoute>
-            }
-          />
+          <Route path="/create" element={<CreateModel />} />
           <Route
             path="/projects"
             element={

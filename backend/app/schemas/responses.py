@@ -22,9 +22,12 @@ class ImageAnalysisResult(BaseModel):
     aspect_ratio: float
     dominant_colors: list[str] = Field(default_factory=list)
     brightness: str
+    image_quality: str = "Good"
     edge_complexity: str
     semantic_recognition_available: bool = False
+    object_category: Optional[str] = None
     object_name: Optional[str] = None
+    confidence: Optional[float] = None
     object_description: str
 
 

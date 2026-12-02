@@ -126,7 +126,7 @@ export default function Home() {
 
               <div className="mt-7 flex flex-wrap items-center justify-center gap-4 lg:justify-start">
                 <Link
-                  to={user ? '/create' : '/signup'}
+                  to="/create"
                   className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-6 py-3 text-sm font-semibold text-slate-950 shadow-lg shadow-cyan-500/25 transition-all hover:from-cyan-400 hover:to-blue-500"
                 >
                   Start Creating

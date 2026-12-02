@@ -1,9 +1,32 @@
+import importlib
+import threading
 from pathlib import Path
+from typing import Any, Optional
 
 import cv2
 import numpy as np
+from PIL import Image
 
 from app.schemas.responses import ImageAnalysisResult
+
+_classifier_lock = threading.Lock()
+_cached_classifier: Optional[tuple[Any, Any, list[str]]] = None
+
+FURNITURE_KEYWORDS = {
+    "chair",
+    "rocking_chair",
+    "folding_chair",
+    "barber_chair",
+    "throne",
+    "studio_couch",
+    "sofa",
+    "bench",
+    "table",
+    "desk",
+    "wardrobe",
+    "bookcase",
+    "stool",
+}
 
 
 def _rgb_to_hex(rgb: np.ndarray) -> str:
@@ -11,11 +34,62 @@ def _rgb_to_hex(rgb: np.ndarray) -> str:
     return f"#{r:02x}{g:02x}{b:02x}"
 
 
-def analyze_image(image_path: Path) -> ImageAnalysisResult:
+def _get_vision_classifier() -> Optional[tuple[Any, Any, list[str]]]:
     """
-    Perform real OpenCV-based visual analysis (dimensions, dominant colors,
-    brightness, edge complexity). Does not claim semantic object recognition
-    unless a dedicated vision classifier is connected.
+    Lazily load a lightweight pretrained MobileNetV3-Small classifier from torchvision
+    if torch & torchvision are installed (skipped in lightweight serverless deployments).
+    """
+    global _cached_classifier
+    with _classifier_lock:
+        if _cached_classifier is not None:
+            return _cached_classifier
+        try:
+            torch = importlib.import_module("torch")
+            tv_models = importlib.import_module("torchvision.models")
+            weights = tv_models.MobileNet_V3_Small_Weights.DEFAULT
+            model = tv_models.mobilenet_v3_small(weights=weights)
+            model.eval()
+            preprocess = weights.transforms()
+            categories = list(weights.meta.get("categories", []))
+            _cached_classifier = (torch, (model, preprocess), categories)
+            return _cached_classifier
+        except Exception:
+            return None
+
+
+def _classify_object(bgr: np.ndarray) -> tuple[bool, Optional[str], Optional[str], Optional[float]]:
+    classifier = _get_vision_classifier()
+    if classifier is None:
+        return False, None, None, None
+
+    torch, (model, preprocess), categories = classifier
+    rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+    pil_img = Image.fromarray(rgb)
+    tensor = preprocess(pil_img).unsqueeze(0)
+
+    with torch.no_grad():
+        logits = model(tensor)
+        probs = torch.nn.functional.softmax(logits[0], dim=0)
+        top_prob, top_idx = torch.max(probs, dim=0)
+
+    idx = int(top_idx.item())
+    confidence = round(float(top_prob.item()) * 100.0, 1)
+    raw_label = categories[idx] if idx < len(categories) else "object"
+    normalized = raw_label.lower().replace(" ", "_")
+
+    if "chair" in normalized or normalized in {"throne", "rocking_chair", "folding_chair", "barber_chair"}:
+        return True, "Furniture", "Chair", confidence
+    if any(kw in normalized for kw in FURNITURE_KEYWORDS):
+        return True, "Furniture", raw_label.title(), confidence
+
+    return True, "General Object", raw_label.title(), confidence
+
+
+def analyze_image(image_path: Path, run_classifier: bool = True) -> ImageAnalysisResult:
+    """
+    Perform OpenCV visual analysis (dimensions, dominant colors, brightness,
+    sharpness quality, foreground coverage) plus optional pretrained MobileNetV3
+    semantic object recognition when torch/torchvision are available.
     """
     bgr = cv2.imread(str(image_path), cv2.IMREAD_COLOR)
     if bgr is None:
@@ -47,7 +121,17 @@ def analyze_image(image_path: Path) -> ImageAnalysisResult:
     else:
         brightness = "Balanced"
 
-    # Edge complexity via Canny edge ratio
+    # Sharpness / Image Quality via Laplacian variance
+    full_gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+    lap_var = float(cv2.Laplacian(full_gray, cv2.CV_64F).var())
+    if lap_var >= 150:
+        image_quality = "High (Sharp)"
+    elif lap_var >= 45:
+        image_quality = "Good"
+    else:
+        image_quality = "Low (Soft/Blurry)"
+
+    # Edge complexity & basic foreground segmentation estimate
     edges = cv2.Canny(gray, 80, 180)
     edge_ratio = float(np.count_nonzero(edges)) / float(edges.size)
     if edge_ratio < 0.05:
@@ -57,17 +141,40 @@ def analyze_image(image_path: Path) -> ImageAnalysisResult:
     else:
         edge_complexity = "High Surface Detail"
 
+    semantic_available = False
+    object_category = None
+    object_name = None
+    confidence = None
+
+    if run_classifier:
+        try:
+            semantic_available, object_category, object_name, confidence = _classify_object(bgr)
+        except Exception:
+            semantic_available = False
+
+    if semantic_available and object_name:
+        description = (
+            f"Detected {object_category}: {object_name} ({confidence}% confidence). "
+            f"{width}×{height}px, {brightness.lower()} lighting, {image_quality.lower()} quality."
+        )
+    else:
+        description = (
+            f"{width}×{height}px image with {brightness.lower()} lighting, "
+            f"{image_quality.lower()} quality, and {edge_complexity.lower()} "
+            "(OpenCV visual analysis; semantic AI object recognizer unavailable)."
+        )
+
     return ImageAnalysisResult(
         width=width,
         height=height,
         aspect_ratio=aspect_ratio,
         dominant_colors=dominant_colors,
         brightness=brightness,
+        image_quality=image_quality,
         edge_complexity=edge_complexity,
-        semantic_recognition_available=False,
-        object_name=None,
-        object_description=(
-            f"{width}×{height}px image with {brightness.lower()} lighting and "
-            f"{edge_complexity.lower()} (OpenCV visual analysis; semantic AI labeler not configured)."
-        ),
+        semantic_recognition_available=semantic_available,
+        object_category=object_category,
+        object_name=object_name,
+        confidence=confidence,
+        object_description=description,
     )

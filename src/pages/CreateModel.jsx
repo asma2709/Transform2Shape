@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScanSearch } from 'lucide-react';
+import Navbar from '../components/Navbar';
 import AppNavbar from '../components/AppNavbar';
+import { useAuth } from '../context/AuthContext';
 import ImageUploader from '../components/ImageUploader';
 import ProcessingStatus from '../components/ProcessingStatus';
 import ModelViewer from '../components/ModelViewer';
@@ -17,6 +19,7 @@ import {
 const POLL_INTERVAL_MS = 2000;
 
 export default function CreateModel() {
+  const { user } = useAuth();
   const [selectedFile, setSelectedFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState('');
   const [uploadedInfo, setUploadedInfo] = useState(null);
@@ -257,7 +260,7 @@ export default function CreateModel() {
 
   return (
     <div className="min-h-screen bg-[#070B14] bg-grid-pattern text-slate-100">
-      <AppNavbar />
+      {user ? <AppNavbar /> : <Navbar />}
 
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
         <div>
@@ -286,12 +289,41 @@ export default function CreateModel() {
                 <p className="text-xs leading-relaxed text-slate-300">
                   {analysis.object_description}
                 </p>
+
+                {analysis.semantic_recognition_available && analysis.object_name && (
+                  <div className="mt-3 grid grid-cols-2 gap-2.5 text-xs">
+                    <div className="rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-2">
+                      <span className="text-[10px] uppercase text-cyan-300">Detected Category</span>
+                      <p className="font-semibold text-white">
+                        {analysis.object_category || 'Object'}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-2">
+                      <span className="text-[10px] uppercase text-cyan-300">Detected Object</span>
+                      <p className="font-semibold text-white">
+                        {analysis.object_name}
+                        {analysis.confidence ? ` (${analysis.confidence}%)` : ''}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
                 <div className="mt-3 grid grid-cols-2 gap-2.5 text-xs">
                   <div className="rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2">
                     <span className="text-[10px] uppercase text-slate-400">Resolution</span>
                     <p className="font-mono font-semibold text-slate-200">
                       {analysis.width} × {analysis.height}
                     </p>
+                  </div>
+                  <div className="rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2">
+                    <span className="text-[10px] uppercase text-slate-400">Image Quality</span>
+                    <p className="font-semibold text-slate-200">
+                      {analysis.image_quality || 'Good'}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2">
+                    <span className="text-[10px] uppercase text-slate-400">Brightness</span>
+                    <p className="font-semibold text-slate-200">{analysis.brightness}</p>
                   </div>
                   <div className="rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2">
                     <span className="text-[10px] uppercase text-slate-400">Detail</span>
