@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -11,7 +12,8 @@ class Settings(BaseSettings):
     max_upload_size_mb: int = 10
     upload_dir: str = "uploads"
     output_dir: str = "outputs"
-    storage_backend: str = "local"
+    # "auto" (use supabase if configured, else local), "supabase", or "local"
+    storage_backend: str = "auto"
 
     # Supabase Auth & Database Configuration
     supabase_url: str = ""
@@ -19,6 +21,9 @@ class Settings(BaseSettings):
     supabase_jwt_secret: str = ""
     # "auto" (use Supabase JWT if configured, else local_dev), "supabase", or "local_dev"
     auth_mode: str = "auto"
+
+    # Job Execution Mode: "auto" (sync on Vercel, background elsewhere), "sync", or "background"
+    execution_mode: str = "auto"
 
     # AI Inference Configuration
     # Supported values: "none", "triposr", "remote_triposr"
@@ -53,12 +58,20 @@ class Settings(BaseSettings):
     @property
     def upload_path(self) -> Path:
         p = Path(self.upload_dir)
-        return p if p.is_absolute() else BACKEND_ROOT / p
+        if p.is_absolute():
+            return p
+        if os.environ.get("VERCEL") and self.upload_dir == "uploads":
+            return Path("/tmp/transform2shape/uploads")
+        return BACKEND_ROOT / p
 
     @property
     def output_path(self) -> Path:
         p = Path(self.output_dir)
-        return p if p.is_absolute() else BACKEND_ROOT / p
+        if p.is_absolute():
+            return p
+        if os.environ.get("VERCEL") and self.output_dir == "outputs":
+            return Path("/tmp/transform2shape/outputs")
+        return BACKEND_ROOT / p
 
     @property
     def is_supabase_auth_configured(self) -> bool:
@@ -67,6 +80,22 @@ class Settings(BaseSettings):
     @property
     def is_supabase_db_configured(self) -> bool:
         return bool(self.supabase_url.strip() and self.supabase_service_role_key.strip())
+
+    @property
+    def is_supabase_storage_configured(self) -> bool:
+        mode = self.storage_backend.strip().lower()
+        if mode == "local":
+            return False
+        return self.is_supabase_db_configured
+
+    @property
+    def should_run_sync(self) -> bool:
+        mode = self.execution_mode.strip().lower()
+        if mode == "sync":
+            return True
+        if mode == "background":
+            return False
+        return bool(os.environ.get("VERCEL"))
 
 
 settings = Settings()

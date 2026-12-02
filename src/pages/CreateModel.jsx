@@ -234,6 +234,12 @@ export default function CreateModel() {
         setStatusMessage(generateResult?.message || '3D model reconstructed and ready.');
         await loadAuthenticatedModel(activeJobId, runId);
         showToast('success', '3D model generated and loaded in the studio.');
+      } else if (initialStatus === 'failed' || initialStatus === 'error') {
+        setStatus('failed');
+        setStatusMessage('');
+        const errMsg = generateResult?.message || 'AI 3D reconstruction failed on the backend.';
+        setErrorMessage(errMsg);
+        showToast('error', errMsg);
       } else {
         setStatus('processing');
         setStatusMessage(generateResult?.message || 'Processing image into 3D mesh...');

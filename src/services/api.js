@@ -1,7 +1,11 @@
 import axios from 'axios';
 
-const rawBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
-export const API_BASE_URL = rawBaseUrl.replace(/\/+$/, '');
+const rawBaseUrl =
+  import.meta.env.VITE_API_BASE_URL ||
+  (import.meta.env.PROD ? '' : 'http://localhost:8000');
+const cleanedBaseUrl = rawBaseUrl.replace(/\/+$/, '');
+// All endpoint paths already start with /api, so normalize '/api' to '' for same-origin calls
+export const API_BASE_URL = cleanedBaseUrl === '/api' ? '' : cleanedBaseUrl;
 
 let currentAuthToken = null;
 
@@ -32,7 +36,8 @@ export function normalizeApiError(error, fallbackMessage = 'An unexpected error 
   }
 
   if (!error.response) {
-    return `Cannot reach the AI backend server at ${API_BASE_URL}. Please ensure the FastAPI backend is running and accessible.`;
+    const target = API_BASE_URL || '/api';
+    return `Cannot reach the AI backend server at ${target}. Please ensure the FastAPI backend is running and accessible.`;
   }
 
   const { status, data } = error.response;

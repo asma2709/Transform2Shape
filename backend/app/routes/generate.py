@@ -1,4 +1,5 @@
 import asyncio
+import tempfile
 import uuid
 from pathlib import Path
 
@@ -8,7 +9,7 @@ from app.config import settings
 from app.middleware.auth import AuthenticatedUser, get_current_user
 from app.schemas.responses import GenerateRequest, GenerateResponse, JobStatusResponse
 from app.services.ai_service import ModelNotConfiguredError, generate_3d_from_image
-from app.services.database_service import database_service
+from app.services.database_service import DatabaseError, database_service
 from app.services.storage_service import storage_service
 
 router = APIRouter(prefix="/api", tags=["Generation"])
@@ -17,8 +18,9 @@ router = APIRouter(prefix="/api", tags=["Generation"])
 async def _run_generation_task(
     job_id: str,
     project_id: str,
-    image_path: Path,
-    output_path: Path,
+    user_id: str,
+    image_id: str,
+    stored_image_path: str,
 ) -> None:
     database_service.update_job(
         job_id,
@@ -34,8 +36,27 @@ async def _run_generation_task(
     )
 
     try:
-        # Execute synchronous AI inference in a worker thread to keep FastAPI non-blocking
-        await asyncio.to_thread(generate_3d_from_image, image_path, output_path)
+        image_bytes, media_type = storage_service.get_image_bytes(
+            image_id=image_id,
+            stored_path=stored_image_path,
+        )
+        suffix = ".jpg" if media_type == "image/jpeg" else ".png"
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_root = Path(tmp_dir)
+            tmp_input = tmp_root / f"input{suffix}"
+            tmp_output = tmp_root / f"{job_id}.glb"
+            tmp_input.write_bytes(image_bytes)
+
+            # Execute synchronous AI inference in a worker thread to keep FastAPI responsive
+            await asyncio.to_thread(generate_3d_from_image, tmp_input, tmp_output)
+            glb_bytes = tmp_output.read_bytes()
+
+        stored_model_path = storage_service.save_generated_model(
+            job_id=job_id,
+            user_id=user_id,
+            glb_bytes=glb_bytes,
+        )
     except ModelNotConfiguredError as exc:
         database_service.update_job(
             job_id,
@@ -72,6 +93,7 @@ async def _run_generation_task(
             status="completed",
             current_stage="Completed",
             message="3D model reconstructed and ready.",
+            output_glb_path=stored_model_path,
         )
         database_service.update_project_status(
             project_id,
@@ -91,24 +113,34 @@ async def start_generation(
     background_tasks: BackgroundTasks,
     current_user: AuthenticatedUser = Depends(get_current_user),
 ) -> GenerateResponse:
-    image_path = storage_service.get_image_path(payload.image_id)
-    if image_path is None:
+    try:
+        project = None
+        if payload.project_id:
+            project = database_service.get_project(payload.project_id, current_user.id)
+        if project is None:
+            project = database_service.get_project_by_image_id(payload.image_id, current_user.id)
+    except DatabaseError as exc:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Uploaded image '{payload.image_id}' was not found.",
-        )
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(exc),
+        ) from exc
 
-    project = None
-    if payload.project_id:
-        project = database_service.get_project(payload.project_id, current_user.id)
-    if project is None:
-        project = database_service.get_project_by_image_id(payload.image_id, current_user.id)
+    stored_image_path = project.get("original_image_path") if project else None
+    if not stored_image_path:
+        local_path = storage_service.get_image_path(payload.image_id)
+        if local_path is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Uploaded image '{payload.image_id}' was not found.",
+            )
+        stored_image_path = str(local_path)
+
     if project is None:
         project = database_service.create_project(
             user_id=current_user.id,
             project_name=Path(payload.filename or "Untitled 3D Project").stem,
             image_id=payload.image_id,
-            image_path=str(image_path),
+            image_path=stored_image_path,
             image_url=f"/api/uploads/{payload.image_id}",
         )
 
@@ -126,13 +158,18 @@ async def start_generation(
             )
 
     job_id = uuid.uuid4().hex[:16]
-    output_path = settings.output_path / f"{job_id}.glb"
+    initial_output_ref = (
+        f"supabase://models/{current_user.id}/{job_id}.glb"
+        if settings.is_supabase_storage_configured
+        else str(settings.output_path / f"{job_id}.glb")
+    )
+
     job = database_service.create_job(
         job_id=job_id,
         project_id=project["id"],
         user_id=current_user.id,
         image_id=payload.image_id,
-        output_glb_path=str(output_path),
+        output_glb_path=initial_output_ref,
         model_provider=settings.ai_model_backend,
     )
     database_service.update_project_status(
@@ -142,12 +179,31 @@ async def start_generation(
         latest_job_id=job_id,
     )
 
+    if settings.should_run_sync:
+        await _run_generation_task(
+            job_id,
+            project["id"],
+            current_user.id,
+            payload.image_id,
+            stored_image_path,
+        )
+        updated_job = database_service.get_job(job_id, current_user.id) or job
+        return GenerateResponse(
+            job_id=job_id,
+            project_id=project["id"],
+            image_id=payload.image_id,
+            status=updated_job["status"],
+            current_stage=updated_job["current_stage"],
+            message=updated_job.get("error_message") or updated_job["message"],
+        )
+
     background_tasks.add_task(
         _run_generation_task,
         job_id,
         project["id"],
-        image_path,
-        output_path,
+        current_user.id,
+        payload.image_id,
+        stored_image_path,
     )
 
     return GenerateResponse(

@@ -1,3 +1,4 @@
+import tempfile
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -6,7 +7,7 @@ from app.middleware.auth import AuthenticatedUser, get_current_user
 from app.schemas.responses import ProjectListResponse, ProjectResponse
 from app.services.database_service import database_service
 from app.services.image_analysis_service import analyze_image
-from app.services.storage_service import storage_service
+from app.services.storage_service import StorageError, storage_service
 
 router = APIRouter(prefix="/api/projects", tags=["Projects"])
 
@@ -77,14 +78,22 @@ async def get_project_analysis(
             detail=f"Project '{project_id}' was not found.",
         )
 
-    img_path = storage_service.get_image_path(proj["original_image_id"])
-    if img_path is None:
+    try:
+        img_bytes, media_type = storage_service.get_image_bytes(
+            image_id=proj["original_image_id"],
+            stored_path=proj.get("original_image_path"),
+        )
+    except (FileNotFoundError, StorageError) as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Original uploaded image is not available for analysis.",
-        )
+        ) from exc
 
-    return analyze_image(img_path)
+    suffix = ".jpg" if media_type == "image/jpeg" else ".png"
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_path = Path(tmp_dir) / f"analysis{suffix}"
+        tmp_path.write_bytes(img_bytes)
+        return analyze_image(tmp_path)
 
 
 @router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -99,14 +108,14 @@ async def delete_project(
             detail=f"Project '{project_id}' was not found.",
         )
 
-    # Clean up local uploaded image and generated model files if present
-    img_path = storage_service.get_image_path(removed["original_image_id"])
-    if img_path and img_path.is_file():
-        img_path.unlink(missing_ok=True)
+    storage_service.delete_stored_object(removed.get("original_image_path"))
 
     job_id = removed.get("latest_job_id")
     if job_id:
-        for ext in (".glb", ".obj", ".stl"):
-            candidate = Path(removed.get("original_image_path", "")).parent.parent / "outputs" / f"{job_id}{ext}"
-            if candidate.is_file():
-                candidate.unlink(missing_ok=True)
+        job = database_service.get_job(job_id, current_user.id)
+        if job and job.get("output_glb_path"):
+            storage_service.delete_stored_object(job["output_glb_path"])
+        elif removed.get("original_image_path", "").startswith("supabase://"):
+            storage_service.delete_stored_object(
+                f"supabase://models/{current_user.id}/{job_id}.glb"
+            )

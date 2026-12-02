@@ -1,3 +1,4 @@
+import tempfile
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
@@ -5,9 +6,9 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from app.config import settings
 from app.middleware.auth import AuthenticatedUser, get_current_user
 from app.schemas.responses import UploadResponse
-from app.services.database_service import database_service
+from app.services.database_service import DatabaseError, database_service
 from app.services.image_analysis_service import analyze_image
-from app.services.storage_service import storage_service
+from app.services.storage_service import StorageError, storage_service
 
 router = APIRouter(prefix="/api", tags=["Upload"])
 
@@ -56,31 +57,53 @@ async def upload_image(
         )
 
     try:
-        image_id, saved_path = storage_service.save_upload(file_bytes, filename)
+        image_id, stored_path = storage_service.save_upload(
+            file_bytes,
+            filename,
+            user_id=current_user.id,
+        )
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
         ) from exc
+    except StorageError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(exc),
+        ) from exc
 
     analysis = None
     try:
-        analysis = analyze_image(saved_path)
+        if stored_path.startswith("supabase://"):
+            suffix = ".jpg" if stored_path.endswith(".jpg") else ".png"
+            with tempfile.TemporaryDirectory() as tmp_dir:
+                tmp_path = Path(tmp_dir) / f"analysis{suffix}"
+                tmp_path.write_bytes(file_bytes)
+                analysis = analyze_image(tmp_path)
+        else:
+            analysis = analyze_image(Path(stored_path))
     except Exception:
         # Optional analysis must never block 3D generation
         analysis = None
 
     image_url = f"/api/uploads/{image_id}"
-    project = database_service.create_project(
-        user_id=current_user.id,
-        project_name=Path(filename).stem or "Untitled 3D Project",
-        image_id=image_id,
-        image_path=str(saved_path),
-        image_url=image_url,
-        analysis=analysis,
-    )
+    try:
+        project = database_service.create_project(
+            user_id=current_user.id,
+            project_name=Path(filename).stem or "Untitled 3D Project",
+            image_id=image_id,
+            image_path=stored_path,
+            image_url=image_url,
+            analysis=analysis,
+        )
+    except DatabaseError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(exc),
+        ) from exc
 
-    normalized_mime = "image/jpeg" if saved_path.suffix == ".jpg" else "image/png"
+    normalized_mime = "image/jpeg" if stored_path.lower().endswith(".jpg") else "image/png"
     return UploadResponse(
         image_id=image_id,
         project_id=project["id"],

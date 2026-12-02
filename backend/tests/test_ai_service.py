@@ -109,6 +109,12 @@ def test_triposr_singleton_reuses_loaded_model(monkeypatch, tmp_path: Path):
 
 def test_remote_triposr_inference_saves_and_validates_glb(monkeypatch, tmp_path: Path):
     glb_bytes = _create_valid_glb_bytes()
+    real_import_module = ai_service.importlib.import_module
+
+    def fake_import(name: str):
+        if name == "rembg":
+            raise ImportError("skip rembg download in unit test")
+        return real_import_module(name)
 
     class FakeResponse:
         content = glb_bytes
@@ -116,6 +122,7 @@ def test_remote_triposr_inference_saves_and_validates_glb(monkeypatch, tmp_path:
         def raise_for_status(self):
             return None
 
+    monkeypatch.setattr(ai_service.importlib, "import_module", fake_import)
     monkeypatch.setattr(settings, "ai_model_backend", "remote_triposr")
     monkeypatch.setattr(settings, "remote_ai_url", "https://example-gpu.local/predict")
     monkeypatch.setattr(ai_service.httpx, "post", lambda *args, **kwargs: FakeResponse())
