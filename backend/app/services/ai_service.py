@@ -243,7 +243,7 @@ def _run_triposr_inference(pil_image: Image.Image, output_glb_path: Path) -> Non
 def _run_remote_triposr_inference(image_path: Path, output_glb_path: Path) -> None:
     """
     Send the preprocessed image to a remote Cloud GPU TripoSR endpoint
-    (e.g., Google Colab T4 / RunPod / Modal) and save the returned GLB file.
+    (e.g., Google Colab T4 + Cloudflare Tunnel) and save the returned GLB file.
     """
     endpoint = settings.remote_ai_url.strip()
     if not endpoint:
@@ -255,19 +255,48 @@ def _run_remote_triposr_inference(image_path: Path, output_glb_path: Path) -> No
     temp_png_path = output_glb_path.with_suffix(".input.png")
     pil_image.save(temp_png_path, format="PNG")
 
+    headers: dict[str, str] = {}
+    api_key = settings.remote_ai_api_key.strip()
+    if api_key:
+        headers["X-API-Key"] = api_key
+
     try:
         with temp_png_path.open("rb") as img_file:
             response = httpx.post(
                 endpoint,
+                headers=headers,
                 files={"file": ("input.png", img_file, "image/png")},
                 timeout=settings.remote_ai_timeout,
             )
         response.raise_for_status()
-        if not response.content:
+
+        glb_bytes = response.content
+        if not glb_bytes:
             raise RuntimeError("Remote AI endpoint returned an empty response.")
-        output_glb_path.write_bytes(response.content)
-    except httpx.HTTPError as exc:
-        raise RuntimeError(f"Remote Cloud GPU TripoSR request failed: {exc}") from exc
+        if not glb_bytes.startswith(b"glTF"):
+            raise RuntimeError(
+                "Remote AI endpoint did not return a valid binary GLB file (missing glTF header)."
+            )
+
+        output_glb_path.write_bytes(glb_bytes)
+    except httpx.TimeoutException as exc:
+        raise RuntimeError(
+            f"Remote Cloud GPU TripoSR request timed out after {settings.remote_ai_timeout}s."
+        ) from exc
+    except httpx.HTTPStatusError as exc:
+        status_code = exc.response.status_code
+        if status_code in (401, 403):
+            raise RuntimeError(
+                "Remote Cloud GPU TripoSR worker rejected authentication (check REMOTE_AI_API_KEY)."
+            ) from exc
+        raise RuntimeError(
+            f"Remote Cloud GPU TripoSR worker returned HTTP {status_code}: {exc.response.text[:200]}"
+        ) from exc
+    except httpx.RequestError as exc:
+        raise RuntimeError(
+            f"Cannot reach remote Cloud GPU TripoSR worker at {endpoint}. "
+            "Ensure Google Colab and Cloudflare Tunnel are running."
+        ) from exc
     finally:
         if temp_png_path.is_file():
             temp_png_path.unlink(missing_ok=True)

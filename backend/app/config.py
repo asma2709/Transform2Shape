@@ -40,6 +40,7 @@ class Settings(BaseSettings):
 
     # Remote Cloud GPU TripoSR endpoint (e.g., Google Colab T4 / RunPod / Modal)
     remote_ai_url: str = ""
+    remote_ai_api_key: str = ""
     remote_ai_timeout: int = 180
 
     model_config = SettingsConfigDict(

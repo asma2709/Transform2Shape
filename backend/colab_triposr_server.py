@@ -6,29 +6,43 @@ Usage in Google Colab (Runtime -> Change runtime type -> T4 GPU):
     !pip install -q -r TripoSR/requirements.txt fastapi uvicorn python-multipart trimesh rembg onnxruntime
     !wget -q https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -O cloudflared && chmod +x cloudflared
 
+Optional API key protection:
+    %env REMOTE_AI_API_KEY=your-shared-secret
+
 Then run this script and expose port 8001 with `./cloudflared tunnel --url http://localhost:8001`.
-Copy the printed `https://*.trycloudflare.com` URL into `backend/.env`:
+Copy the printed `https://*.trycloudflare.com` URL into Render Environment Variables:
     AI_MODEL_BACKEND=remote_triposr
     REMOTE_AI_URL=https://<your-tunnel-url>/predict
+    REMOTE_AI_API_KEY=your-shared-secret
 """
 
+import hmac
 import io
+import os
 import sys
 import tempfile
 from pathlib import Path
+from typing import Optional
 
 import torch
 import uvicorn
-from fastapi import FastAPI, File, UploadFile
+from fastapi import FastAPI, File, Header, HTTPException, UploadFile, status
 from fastapi.responses import Response
 from PIL import Image
+
+try:
+    import rembg
+except ImportError:
+    rembg = None
 
 sys.path.insert(0, "TripoSR")
 from tsr.system import TSR  # noqa: E402
 
 app = FastAPI(title="Transform2Shape Colab TripoSR Worker")
 
+API_KEY = os.environ.get("REMOTE_AI_API_KEY", "").strip()
 device = "cuda" if torch.cuda.is_available() else "cpu"
+
 model = TSR.from_pretrained(
     "stabilityai/TripoSR",
     config_name="config.yaml",
@@ -39,18 +53,83 @@ model.to(device)
 model.eval()
 
 
+def _preprocess_for_triposr(pil_image: Image.Image, max_dim: int = 512) -> Image.Image:
+    rgb = pil_image.convert("RGB")
+    w, h = rgb.size
+    longest = max(w, h)
+    if longest > max_dim:
+        scale = max_dim / float(longest)
+        rgb = rgb.resize((max(1, int(w * scale)), max(1, int(h * scale))), Image.Resampling.LANCZOS)
+
+    if rembg is not None:
+        rgba = rembg.remove(rgb)
+        if isinstance(rgba, Image.Image) and rgba.mode == "RGBA":
+            bg = Image.new("RGBA", rgba.size, (127, 127, 127, 255))
+            return Image.alpha_composite(bg, rgba).convert("RGB")
+    return rgb
+
+
+def _verify_api_key(x_api_key: Optional[str]) -> None:
+    if not API_KEY:
+        return
+    if not x_api_key or not hmac.compare_digest(x_api_key.strip(), API_KEY):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or missing X-API-Key header.",
+        )
+
+
+@app.get("/health")
+async def health():
+    return {
+        "status": "ok",
+        "service": "transform2shape-colab-triposr",
+        "device": device,
+        "cuda_available": torch.cuda.is_available(),
+        "rembg_available": rembg is not None,
+        "api_key_required": bool(API_KEY),
+    }
+
+
 @app.post("/predict")
-async def predict(file: UploadFile = File(...)) -> Response:
+async def predict(
+    file: UploadFile = File(...),
+    x_api_key: Optional[str] = Header(default=None),
+) -> Response:
+    _verify_api_key(x_api_key)
+
     image_bytes = await file.read()
-    pil_image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+    if not image_bytes:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Empty image file.")
+
+    try:
+        pil_image = _preprocess_for_triposr(Image.open(io.BytesIO(image_bytes)))
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid input image: {exc}",
+        ) from exc
 
     with torch.no_grad():
         scene_codes = model([pil_image], device=device)
         meshes = model.extract_mesh(scene_codes, has_vertex_color=True, resolution=256)
 
-    with tempfile.NamedTemporaryFile(suffix=".glb") as tmp:
-        meshes[0].export(tmp.name, file_type="glb")
-        glb_bytes = Path(tmp.name).read_bytes()
+    if not meshes:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="TripoSR returned no 3D meshes.",
+        )
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        out_path = Path(tmp_dir) / "output.glb"
+        meshes[0].export(str(out_path), file_type="glb")
+        glb_bytes = out_path.read_bytes()
+
+    if not glb_bytes.startswith(b"glTF"):
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Exported file is not a valid binary GLB.",
+        )
 
     return Response(content=glb_bytes, media_type="model/gltf-binary")
 
