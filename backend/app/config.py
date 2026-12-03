@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     host: str = "0.0.0.0"
     port: int = 8000
     frontend_url: str = ""
-    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173,https://transform2shape.vercel.app"
     max_upload_size_mb: int = 10
     upload_dir: str = "uploads"
     output_dir: str = "outputs"
