@@ -288,13 +288,14 @@ def generate_3d_from_image(image_path: Path, output_glb_path: Path) -> Path:
     Main entry point called by the background worker to reconstruct a 3D GLB model
     from a 2D object image. Never creates fake or placeholder 3D models.
     """
-    backend = settings.ai_model_backend.strip().lower()
-    if backend == "none" or not is_ai_model_configured():
+    if not is_ai_model_configured():
         raise ModelNotConfiguredError(
             "AI 3D reconstruction model is not configured yet. "
             "Set AI_MODEL_BACKEND=triposr (local) or AI_MODEL_BACKEND=remote_triposr (Cloud GPU) "
             "in backend/.env."
         )
+
+    backend = settings.ai_model_backend.strip().lower()
 
     output_glb_path.parent.mkdir(parents=True, exist_ok=True)
 
