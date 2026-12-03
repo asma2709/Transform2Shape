@@ -17,13 +17,14 @@ const FORMAT_OPTIONS = [
   { id: 'stl', label: '.STL', note: '3D printing · Does not preserve visual textures' },
 ];
 
-export default function DownloadSection({ jobId, status }) {
+export default function DownloadSection({ jobId, status, demoBlob = null }) {
   const [selectedFormat, setSelectedFormat] = useState('glb');
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState('');
   const [downloadedName, setDownloadedName] = useState('');
 
-  const isReady = status === 'completed' && Boolean(jobId);
+  const isDemoReady = status === 'completed' && Boolean(demoBlob);
+  const isReady = status === 'completed' && (Boolean(jobId) || Boolean(demoBlob));
 
   const handleDownload = async () => {
     if (!isReady || isDownloading) return;
@@ -32,6 +33,20 @@ export default function DownloadSection({ jobId, status }) {
     setDownloadedName('');
 
     try {
+      if (isDemoReady && demoBlob) {
+        const filename = 'transform2shape-demo-chair.glb';
+        const blobUrl = URL.createObjectURL(demoBlob);
+        const link = document.createElement('a');
+        link.href = blobUrl;
+        link.setAttribute('download', filename);
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(blobUrl);
+        setDownloadedName(filename);
+        return;
+      }
+
       const savedName = await downloadModelFile(
         jobId,
         `transform2shape-${jobId}.${selectedFormat}`,
@@ -63,22 +78,24 @@ export default function DownloadSection({ jobId, status }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex rounded-xl border border-slate-700 bg-slate-900/80 p-1">
-            {FORMAT_OPTIONS.map((fmt) => (
-              <button
-                key={fmt.id}
-                type="button"
-                onClick={() => setSelectedFormat(fmt.id)}
-                className={`rounded-lg px-3 py-1.5 font-mono text-xs font-semibold transition-colors ${
-                  selectedFormat === fmt.id
-                    ? 'bg-cyan-500/20 text-cyan-300'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {fmt.label}
-              </button>
-            ))}
-          </div>
+          {!isDemoReady && (
+            <div className="inline-flex rounded-xl border border-slate-700 bg-slate-900/80 p-1">
+              {FORMAT_OPTIONS.map((fmt) => (
+                <button
+                  key={fmt.id}
+                  type="button"
+                  onClick={() => setSelectedFormat(fmt.id)}
+                  className={`rounded-lg px-3 py-1.5 font-mono text-xs font-semibold transition-colors ${
+                    selectedFormat === fmt.id
+                      ? 'bg-cyan-500/20 text-cyan-300'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {fmt.label}
+                </button>
+              ))}
+            </div>
+          )}
 
           <button
             type="button"

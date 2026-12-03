@@ -62,7 +62,7 @@ function LoadedGLBModel({ url, onLoaded }) {
   );
 }
 
-export default function ModelViewer({ modelUrl, status }) {
+export default function ModelViewer({ modelUrl, status, isDemoMode = false }) {
   const controlsRef = useRef(null);
   const viewerContainerRef = useRef(null);
   const [modelLoading, setModelLoading] = useState(false);
@@ -119,7 +119,16 @@ export default function ModelViewer({ modelUrl, status }) {
     <div className="flex h-full flex-col rounded-2xl border border-slate-800 bg-[#0D1322]/90 p-5 shadow-xl">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold text-white">3. Interactive 3D Preview</h2>
+          <div className="flex items-center gap-2">
+            <h2 className="text-base font-semibold text-white">
+              {isDemoMode ? 'Demo 3D Preview' : '3. Interactive 3D Preview'}
+            </h2>
+            {isDemoMode && modelUrl && (
+              <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300">
+                Prototype Sample
+              </span>
+            )}
+          </div>
           <p className="text-xs text-slate-400">
             Drag to rotate · Scroll to zoom · Right-click to pan
           </p>
@@ -283,6 +292,13 @@ export default function ModelViewer({ modelUrl, status }) {
           </>
         )}
       </div>
+
+      {isDemoMode && modelUrl && (
+        <p className="mt-3 rounded-xl border border-amber-500/25 bg-amber-500/5 px-3.5 py-2.5 text-xs text-amber-200/90">
+          This is a sample 3D model generated for prototype demonstration. Actual image-to-3D
+          reconstruction will be integrated in a future version.
+        </p>
+      )}
     </div>
   );
 }

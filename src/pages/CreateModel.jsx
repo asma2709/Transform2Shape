@@ -15,8 +15,14 @@ import {
   getModelUrl,
   fetchAuthenticatedBlobUrl,
 } from '../services/api';
+import { exportDemoChairGLB } from '../utils/demoChairBuilder';
 
 const POLL_INTERVAL_MS = 2000;
+const IS_DEMO_MODE = (import.meta.env.VITE_DEMO_MODE ?? 'true').toLowerCase() !== 'false';
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 export default function CreateModel() {
   const { user } = useAuth();
@@ -31,6 +37,7 @@ export default function CreateModel() {
   const [errorMessage, setErrorMessage] = useState('');
   const [jobId, setJobId] = useState(null);
   const [modelBlobUrl, setModelBlobUrl] = useState('');
+  const [demoBlob, setDemoBlob] = useState(null);
   const [toast, setToast] = useState(null);
 
   const pollTimerRef = useRef(null);
@@ -105,6 +112,7 @@ export default function CreateModel() {
     setErrorMessage('');
     setJobId(null);
     setModelBlobUrl('');
+    setDemoBlob(null);
 
     try {
       const uploadResult = await uploadImage(file);
@@ -119,6 +127,14 @@ export default function CreateModel() {
       showToast('info', `Analyzed "${file.name}". Ready to generate 3D model.`);
     } catch (error) {
       if (activeRunIdRef.current !== runId) return;
+      if (IS_DEMO_MODE) {
+        // In prototype demo mode, allow continuing even if backend analysis is offline
+        setStatus('idle');
+        setCurrentStage('Image Uploaded');
+        setStatusMessage('');
+        showToast('info', `Selected "${file.name}". Click Generate 3D Model to preview.`);
+        return;
+      }
       setStatus('failed');
       setStatusMessage('');
       setErrorMessage(error.message);
@@ -142,6 +158,7 @@ export default function CreateModel() {
     setErrorMessage('');
     setJobId(null);
     setModelBlobUrl('');
+    setDemoBlob(null);
   };
 
   const startStatusPolling = (activeJobId, runId) => {
@@ -213,7 +230,54 @@ export default function CreateModel() {
       URL.revokeObjectURL(modelBlobUrl);
       setModelBlobUrl('');
     }
+    setDemoBlob(null);
     setJobId(null);
+
+    if (IS_DEMO_MODE) {
+      setStatus('processing');
+      setCurrentStage('Preparing AI Model');
+      setStatusMessage('Preparing prototype 3D chair reconstruction...');
+
+      try {
+        await sleep(1100);
+        if (activeRunIdRef.current !== runId) return;
+        setCurrentStage('Generating 3D Geometry');
+        setStatusMessage('Reconstructing curved backrest, armrests, and legs...');
+
+        await sleep(1300);
+        if (activeRunIdRef.current !== runId) return;
+        setCurrentStage('Processing Texture');
+        setStatusMessage('Applying walnut wood and charcoal leather materials...');
+
+        const { blob, url } = await exportDemoChairGLB();
+        if (activeRunIdRef.current !== runId) {
+          URL.revokeObjectURL(url);
+          return;
+        }
+
+        await sleep(1000);
+        if (activeRunIdRef.current !== runId) {
+          URL.revokeObjectURL(url);
+          return;
+        }
+
+        setDemoBlob(blob);
+        setModelBlobUrl(url);
+        setJobId('demo-chair-001');
+        setStatus('completed');
+        setCurrentStage('Completed');
+        setStatusMessage('Demo 3D chair model ready for inspection and GLB export.');
+        showToast('success', 'Demo 3D chair preview loaded.');
+      } catch (error) {
+        if (activeRunIdRef.current !== runId) return;
+        setStatus('failed');
+        setStatusMessage('');
+        setErrorMessage(error.message || 'Failed to build demo 3D chair GLB.');
+        showToast('error', error.message || 'Failed to build demo 3D chair GLB.');
+      }
+      return;
+    }
+
     setStatus('uploading');
     setCurrentStage('Image Uploaded');
     setStatusMessage('Uploading and analyzing image...');
@@ -426,11 +490,11 @@ export default function CreateModel() {
           </div>
 
           <div className="lg:col-span-7">
-            <ModelViewer modelUrl={modelBlobUrl} status={status} />
+            <ModelViewer modelUrl={modelBlobUrl} status={status} isDemoMode={IS_DEMO_MODE} />
           </div>
         </div>
 
-        <DownloadSection jobId={jobId} status={status} />
+        <DownloadSection jobId={jobId} status={status} demoBlob={demoBlob} />
       </main>
 
       <ToastNotification toast={toast} onDismiss={() => setToast(null)} />
