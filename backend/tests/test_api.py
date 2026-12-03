@@ -312,3 +312,33 @@ def test_local_auth_signup_login_profile_and_isolation(tmp_path, monkeypatch):
     assert prof_res.status_code == 200
     assert prof_res.json()["user"]["user_metadata"]["full_name"] == "Jane Updated"
 
+
+def test_cors_allows_configured_frontend_url():
+    import importlib
+    import os
+    from app import config as config_mod
+    from app import main as main_mod
+
+    prev_frontend = os.environ.get("FRONTEND_URL")
+    os.environ["FRONTEND_URL"] = "https://transform2shape-icpvrqpol-asma2709s-projects.vercel.app/"
+    try:
+        importlib.reload(config_mod)
+        importlib.reload(main_mod)
+        cors_client = TestClient(main_mod.app)
+        res = cors_client.get(
+            "/api/health",
+            headers={"Origin": "https://transform2shape-icpvrqpol-asma2709s-projects.vercel.app"},
+        )
+        assert res.status_code == 200
+        assert (
+            res.headers.get("access-control-allow-origin")
+            == "https://transform2shape-icpvrqpol-asma2709s-projects.vercel.app"
+        )
+    finally:
+        if prev_frontend is None:
+            os.environ.pop("FRONTEND_URL", None)
+        else:
+            os.environ["FRONTEND_URL"] = prev_frontend
+        importlib.reload(config_mod)
+        importlib.reload(main_mod)
+

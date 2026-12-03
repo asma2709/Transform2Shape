@@ -8,6 +8,7 @@ BACKEND_ROOT = Path(__file__).resolve().parent.parent
 class Settings(BaseSettings):
     host: str = "0.0.0.0"
     port: int = 8000
+    frontend_url: str = ""
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     max_upload_size_mb: int = 10
     upload_dir: str = "uploads"
@@ -49,7 +50,13 @@ class Settings(BaseSettings):
 
     @property
     def cors_origin_list(self) -> list[str]:
-        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+        origins: list[str] = []
+        for raw in (self.cors_origins, self.frontend_url):
+            for item in raw.split(","):
+                cleaned = item.strip().rstrip("/")
+                if cleaned and cleaned != "*" and cleaned not in origins:
+                    origins.append(cleaned)
+        return origins
 
     @property
     def max_upload_size_bytes(self) -> int:
