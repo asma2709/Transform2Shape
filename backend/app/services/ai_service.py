@@ -1,4 +1,5 @@
 import importlib
+import os
 import sys
 import threading
 from pathlib import Path
@@ -23,8 +24,29 @@ _cached_triposr_model: Optional[Any] = None
 _cached_triposr_device: Optional[str] = None
 
 
+def _refresh_ai_settings_if_needed() -> None:
+    """
+    If backend/.env was updated while uvicorn was running without a process restart,
+    re-read Settings when ai_model_backend is still 'none'.
+    """
+    if os.environ.get("PYTEST_CURRENT_TEST"):
+        return
+    if settings.ai_model_backend.strip().lower() == "none":
+        fresh = type(settings)()
+        if fresh.ai_model_backend.strip().lower() != "none":
+            settings.ai_model_backend = fresh.ai_model_backend
+            settings.ai_device = fresh.ai_device
+            settings.triposr_repo_path = fresh.triposr_repo_path
+            settings.triposr_chunk_size = fresh.triposr_chunk_size
+            settings.triposr_mc_resolution = fresh.triposr_mc_resolution
+            settings.triposr_use_fp16 = fresh.triposr_use_fp16
+            settings.remote_ai_url = fresh.remote_ai_url
+            settings.remote_ai_timeout = fresh.remote_ai_timeout
+
+
 def is_ai_model_configured() -> bool:
     """Return True only when TripoSR (local) or remote_triposr (Cloud GPU) is configured."""
+    _refresh_ai_settings_if_needed()
     backend = settings.ai_model_backend.strip().lower()
     if backend == "triposr":
         return True

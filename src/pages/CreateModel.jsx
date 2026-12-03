@@ -88,8 +88,9 @@ export default function CreateModel() {
     }
   };
 
-  const handleFileSelect = (file) => {
-    activeRunIdRef.current += 1;
+  const handleFileSelect = async (file) => {
+    const runId = activeRunIdRef.current + 1;
+    activeRunIdRef.current = runId;
     stopPolling();
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     if (modelBlobUrl) URL.revokeObjectURL(modelBlobUrl);
@@ -98,13 +99,31 @@ export default function CreateModel() {
     setPreviewUrl(URL.createObjectURL(file));
     setUploadedInfo(null);
     setAnalysis(null);
-    setStatus('idle');
-    setCurrentStage('');
-    setStatusMessage('');
+    setStatus('uploading');
+    setCurrentStage('Image Uploaded');
+    setStatusMessage('Uploading and analyzing chair image...');
     setErrorMessage('');
     setJobId(null);
     setModelBlobUrl('');
-    showToast('info', `Selected "${file.name}". Ready to upload and generate.`);
+
+    try {
+      const uploadResult = await uploadImage(file);
+      if (activeRunIdRef.current !== runId) return;
+      setUploadedInfo(uploadResult);
+      if (uploadResult?.analysis) {
+        setAnalysis(uploadResult.analysis);
+        setCurrentStage('Image Analysed');
+      }
+      setStatus('idle');
+      setStatusMessage('');
+      showToast('info', `Analyzed "${file.name}". Ready to generate 3D model.`);
+    } catch (error) {
+      if (activeRunIdRef.current !== runId) return;
+      setStatus('failed');
+      setStatusMessage('');
+      setErrorMessage(error.message);
+      showToast('error', error.message);
+    }
   };
 
   const handleFileRemove = () => {
@@ -281,17 +300,27 @@ export default function CreateModel() {
             />
 
             {analysis && (
-              <div className="rounded-2xl border border-slate-800 bg-[#0D1322]/90 p-5 shadow-xl">
-                <div className="mb-3 flex items-center gap-2">
-                  <ScanSearch className="h-4 w-4 text-cyan-400" />
-                  <h2 className="text-sm font-semibold text-white">Image Analysis</h2>
+              <div className="rounded-2xl border border-slate-800 bg-[#0D1322]/90 p-5 shadow-xl space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <ScanSearch className="h-4 w-4 text-cyan-400" />
+                    <h2 className="text-sm font-semibold text-white">
+                      2. Image Analysis &amp; Chair Features
+                    </h2>
+                  </div>
+                  {analysis.foreground_coverage_pct != null && (
+                    <span className="rounded-full border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[10px] text-slate-300">
+                      FG: {analysis.foreground_coverage_pct}%
+                    </span>
+                  )}
                 </div>
+
                 <p className="text-xs leading-relaxed text-slate-300">
                   {analysis.object_description}
                 </p>
 
                 {analysis.semantic_recognition_available && analysis.object_name && (
-                  <div className="mt-3 grid grid-cols-2 gap-2.5 text-xs">
+                  <div className="grid grid-cols-2 gap-2.5 text-xs">
                     <div className="rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-2">
                       <span className="text-[10px] uppercase text-cyan-300">Detected Category</span>
                       <p className="font-semibold text-white">
@@ -308,7 +337,7 @@ export default function CreateModel() {
                   </div>
                 )}
 
-                <div className="mt-3 grid grid-cols-2 gap-2.5 text-xs">
+                <div className="grid grid-cols-2 gap-2.5 text-xs">
                   <div className="rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2">
                     <span className="text-[10px] uppercase text-slate-400">Resolution</span>
                     <p className="font-mono font-semibold text-slate-200">
@@ -330,9 +359,10 @@ export default function CreateModel() {
                     <p className="font-semibold text-slate-200">{analysis.edge_complexity}</p>
                   </div>
                 </div>
+
                 {analysis.dominant_colors?.length > 0 && (
-                  <div className="mt-3 flex items-center gap-2">
-                    <span className="text-[11px] text-slate-400">Dominant Colors:</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] text-slate-400">Foreground Colors:</span>
                     <div className="flex items-center gap-1.5">
                       {analysis.dominant_colors.map((hex) => (
                         <span
@@ -343,6 +373,38 @@ export default function CreateModel() {
                         />
                       ))}
                     </div>
+                  </div>
+                )}
+
+                {analysis.chair_features && (
+                  <div className="border-t border-slate-800/80 pt-3">
+                    <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-cyan-300">
+                      Chair Feature Analysis
+                    </h3>
+                    <dl className="grid grid-cols-1 gap-2 text-xs">
+                      {[
+                        ['Chair Type', analysis.chair_features.chair_type],
+                        ['Primary Colour', analysis.chair_features.primary_colour],
+                        ['Material', analysis.chair_features.material],
+                        ['Backrest', analysis.chair_features.backrest],
+                        ['Seat', analysis.chair_features.seat],
+                        ['Legs', analysis.chair_features.legs],
+                        ['Armrests', analysis.chair_features.armrests],
+                        ['Overall Shape', analysis.chair_features.overall_shape],
+                        ['Approx. Dimensions', analysis.chair_features.approximate_dimensions],
+                        ['Design Description', analysis.chair_features.design_description],
+                      ].map(([label, val]) => (
+                        <div
+                          key={label}
+                          className="rounded-lg border border-slate-800/80 bg-slate-900/50 px-3 py-2"
+                        >
+                          <dt className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
+                            {label}
+                          </dt>
+                          <dd className="mt-0.5 text-slate-200">{val}</dd>
+                        </div>
+                      ))}
+                    </dl>
                   </div>
                 )}
               </div>

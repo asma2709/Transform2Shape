@@ -16,6 +16,19 @@ class HealthResponse(BaseModel):
     persistence_mode: str
 
 
+class ChairFeatures(BaseModel):
+    chair_type: str
+    primary_colour: str
+    material: str
+    backrest: str
+    seat: str
+    legs: str
+    armrests: str
+    overall_shape: str
+    approximate_dimensions: str
+    design_description: str
+
+
 class ImageAnalysisResult(BaseModel):
     width: int
     height: int
@@ -24,11 +37,13 @@ class ImageAnalysisResult(BaseModel):
     brightness: str
     image_quality: str = "Good"
     edge_complexity: str
+    foreground_coverage_pct: Optional[float] = None
     semantic_recognition_available: bool = False
     object_category: Optional[str] = None
     object_name: Optional[str] = None
     confidence: Optional[float] = None
     object_description: str
+    chair_features: Optional[ChairFeatures] = None
 
 
 class UploadResponse(BaseModel):
