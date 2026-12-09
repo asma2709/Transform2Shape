@@ -18,7 +18,7 @@ import {
 import { exportDemoChairGLB } from '../utils/demoChairBuilder';
 
 const POLL_INTERVAL_MS = 2000;
-const IS_DEMO_MODE = (import.meta.env.VITE_DEMO_MODE ?? 'true').toLowerCase() !== 'false';
+const IS_DEMO_MODE = (import.meta.env.VITE_DEMO_MODE ?? 'false').toLowerCase() === 'true';
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));

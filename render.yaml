@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: transform2shape-backend
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: EXECUTION_MODE
+        value: background
+      - key: AI_MODEL_BACKEND
+        value: remote_triposr
+      - key: REMOTE_AI_TIMEOUT
+        value: "180"
+      - key: AUTH_MODE
+        value: auto
+      - key: STORAGE_BACKEND
+        value: auto
