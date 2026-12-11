@@ -1,3 +1,7 @@
+### Note
+
+The 3D model generation feature currently works only in the local development environment (localhost). It is not yet supported in the deployed version.
+
 # React + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
