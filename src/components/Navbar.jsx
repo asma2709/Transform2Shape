@@ -15,17 +15,17 @@ export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-[#070B14]/85 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-[#604638]/12 bg-[#F5EFE6]/90 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <a href="#top" className="group flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 shadow-lg shadow-cyan-500/20 transition-transform group-hover:scale-105">
-            <Box className="h-5 w-5 text-slate-950" strokeWidth={2.2} />
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#604638] to-[#C49A78] shadow-md shadow-[#604638]/20 transition-transform group-hover:scale-105">
+            <Box className="h-5 w-5 text-[#FFFDF9]" strokeWidth={2.2} />
           </div>
           <div className="flex flex-col">
-            <span className="text-base font-semibold tracking-tight text-white">
-              Transform<span className="text-cyan-400">2Shape</span>
+            <span className="text-base font-semibold tracking-tight text-[#2C1E17]">
+              Transform<span className="text-[#604638]">2Shape</span>
             </span>
-            <span className="text-[11px] font-medium tracking-wide text-slate-400">
+            <span className="text-[11px] font-medium tracking-wide text-[#6E5649]">
               AI Image-to-3D Studio
             </span>
           </div>
@@ -36,7 +36,7 @@ export default function Navbar() {
             <a
               key={item.href}
               href={item.href}
-              className="text-sm font-medium text-slate-300 transition-colors hover:text-cyan-400"
+              className="text-sm font-medium text-[#6E5649] transition-colors hover:text-[#604638]"
             >
               {item.label}
             </a>
@@ -47,7 +47,7 @@ export default function Navbar() {
           {user ? (
             <Link
               to="/dashboard"
-              className="hidden items-center gap-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 px-3.5 py-2 text-sm font-semibold text-slate-950 shadow-md shadow-cyan-500/20 transition-all hover:from-cyan-400 hover:to-blue-500 sm:inline-flex"
+              className="hidden items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#604638] to-[#7A5947] px-4 py-2 text-sm font-semibold text-[#FFFDF9] shadow-md shadow-[#604638]/20 transition-all hover:from-[#4D372B] hover:to-[#604638] sm:inline-flex"
             >
               Go to Dashboard
               <ArrowRight className="h-4 w-4" />
@@ -56,13 +56,13 @@ export default function Navbar() {
             <>
               <Link
                 to="/login"
-                className="hidden rounded-lg px-3.5 py-2 text-sm font-medium text-slate-300 transition-colors hover:text-white sm:inline-flex"
+                className="hidden rounded-lg px-3.5 py-2 text-sm font-medium text-[#604638] transition-colors hover:bg-[#604638]/8 sm:inline-flex"
               >
                 Login
               </Link>
               <Link
                 to="/signup"
-                className="hidden items-center gap-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 px-3.5 py-2 text-sm font-semibold text-slate-950 shadow-md shadow-cyan-500/20 transition-all hover:from-cyan-400 hover:to-blue-500 sm:inline-flex"
+                className="hidden items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#604638] to-[#7A5947] px-4 py-2 text-sm font-semibold text-[#FFFDF9] shadow-md shadow-[#604638]/20 transition-all hover:from-[#4D372B] hover:to-[#604638] sm:inline-flex"
               >
                 Get Started
                 <ArrowRight className="h-4 w-4" />
@@ -74,7 +74,7 @@ export default function Navbar() {
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-label="Toggle navigation menu"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-800 bg-slate-900/80 text-slate-300 transition-colors hover:border-cyan-500/40 hover:text-cyan-400 md:hidden"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#604638]/20 bg-[#FFFDF9] text-[#604638] transition-colors hover:border-[#C49A78] hover:bg-[#FAF4EC] md:hidden"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -82,14 +82,14 @@ export default function Navbar() {
       </div>
 
       {mobileOpen && (
-        <div className="border-t border-slate-800/80 bg-[#090E1A] px-4 py-3 md:hidden">
+        <div className="border-t border-[#604638]/12 bg-[#FAF4EC] px-4 py-3 md:hidden">
           <nav className="flex flex-col space-y-2">
             {NAV_LINKS.map((item) => (
               <a
                 key={item.href}
                 href={item.href}
                 onClick={() => setMobileOpen(false)}
-                className="rounded-lg px-3 py-2 text-sm font-medium text-slate-300 transition-colors hover:bg-slate-800/70 hover:text-cyan-400"
+                className="rounded-lg px-3 py-2 text-sm font-medium text-[#6E5649] transition-colors hover:bg-[#604638]/8 hover:text-[#604638]"
               >
                 {item.label}
               </a>
@@ -98,7 +98,7 @@ export default function Navbar() {
               <Link
                 to="/dashboard"
                 onClick={() => setMobileOpen(false)}
-                className="mt-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 px-3.5 py-2 text-sm font-semibold text-slate-950"
+                className="mt-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-[#604638] to-[#7A5947] px-3.5 py-2 text-sm font-semibold text-[#FFFDF9]"
               >
                 Go to Dashboard
                 <ArrowRight className="h-4 w-4" />
@@ -108,14 +108,14 @@ export default function Navbar() {
                 <Link
                   to="/login"
                   onClick={() => setMobileOpen(false)}
-                  className="rounded-lg border border-slate-700 px-3.5 py-2 text-center text-sm font-medium text-slate-200"
+                  className="rounded-lg border border-[#604638]/25 bg-[#FFFDF9] px-3.5 py-2 text-center text-sm font-medium text-[#604638]"
                 >
                   Login
                 </Link>
                 <Link
                   to="/signup"
                   onClick={() => setMobileOpen(false)}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 px-3.5 py-2 text-sm font-semibold text-slate-950"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-[#604638] to-[#7A5947] px-3.5 py-2 text-sm font-semibold text-[#FFFDF9]"
                 >
                   Get Started
                   <ArrowRight className="h-4 w-4" />

@@ -2,19 +2,19 @@ import { CheckCircle2, AlertTriangle, Info, X } from 'lucide-react';
 
 const TOAST_STYLES = {
   success: {
-    container: 'border-emerald-500/40 bg-[#0B1716]/95 text-emerald-200',
+    container: 'border-[#2F6B4F]/35 bg-[#EDF5F0]/95 text-[#2F6B4F]',
     icon: CheckCircle2,
-    iconClass: 'text-emerald-400',
+    iconClass: 'text-[#2F6B4F]',
   },
   error: {
-    container: 'border-rose-500/40 bg-[#1A0D14]/95 text-rose-200',
+    container: 'border-[#9E3A33]/35 bg-[#FDF0EE]/95 text-[#9E3A33]',
     icon: AlertTriangle,
-    iconClass: 'text-rose-400',
+    iconClass: 'text-[#9E3A33]',
   },
   info: {
-    container: 'border-cyan-500/40 bg-[#0B1526]/95 text-cyan-200',
+    container: 'border-[#C49A78]/50 bg-[#FAF4EC]/95 text-[#604638]',
     icon: Info,
-    iconClass: 'text-cyan-400',
+    iconClass: 'text-[#604638]',
   },
 };
 
@@ -36,7 +36,7 @@ export default function ToastNotification({ toast, onDismiss }) {
           type="button"
           onClick={onDismiss}
           aria-label="Dismiss notification"
-          className="text-slate-400 transition-colors hover:text-white"
+          className="text-[#6E5649] transition-colors hover:text-[#2C1E17]"
         >
           <X className="h-4 w-4" />
         </button>

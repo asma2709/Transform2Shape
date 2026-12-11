@@ -31,24 +31,24 @@ export default function Profile() {
   };
 
   return (
-    <div className="min-h-screen bg-[#070B14] bg-grid-pattern text-slate-100">
+    <div className="min-h-screen bg-[#F5EFE6] bg-grid-pattern text-[#2C1E17]">
       <AppNavbar />
 
       <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="rounded-2xl border border-slate-800 bg-[#0D1322]/90 p-6 shadow-xl">
+        <div className="rounded-2xl border border-[#604638]/15 bg-[#FFFDF9]/95 p-6 shadow-xl">
           <div className="mb-6 flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-400">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#C49A78]/40 bg-[#C49A78]/15 text-[#604638]">
               <User className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-white">Profile</h1>
-              <p className="text-xs text-slate-400">Manage your Transform2Shape account details.</p>
+              <h1 className="text-xl font-bold text-[#2C1E17]">Profile</h1>
+              <p className="text-xs text-[#6E5649]">Manage your Transform2Shape account details.</p>
             </div>
           </div>
 
           <form onSubmit={handleSave} className="space-y-4">
             <div>
-              <label htmlFor="profile-name" className="mb-1.5 block text-xs font-medium text-slate-300">
+              <label htmlFor="profile-name" className="mb-1.5 block text-xs font-medium text-[#4A362B]">
                 Full Name
               </label>
               <input
@@ -56,38 +56,38 @@ export default function Profile() {
                 type="text"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="w-full rounded-xl border border-slate-700/80 bg-slate-900/75 px-3.5 py-2.5 text-sm text-white outline-none focus:border-cyan-500"
+                className="w-full rounded-xl border border-[#604638]/20 bg-[#FAF4EC]/85 px-3.5 py-2.5 text-sm text-[#2C1E17] outline-none focus:border-[#604638]"
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-300">Email</label>
+              <label className="mb-1.5 block text-xs font-medium text-[#4A362B]">Email</label>
               <input
                 type="email"
                 disabled
                 value={user?.email || ''}
-                className="w-full cursor-not-allowed rounded-xl border border-slate-800 bg-slate-900/40 px-3.5 py-2.5 text-sm text-slate-400"
+                className="w-full cursor-not-allowed rounded-xl border border-[#604638]/15 bg-[#FAF4EC]/60 px-3.5 py-2.5 text-sm text-[#6E5649]"
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-300">
+              <label className="mb-1.5 block text-xs font-medium text-[#4A362B]">
                 Account Created
               </label>
-              <p className="rounded-xl border border-slate-800 bg-slate-900/40 px-3.5 py-2.5 text-xs text-slate-300">
+              <p className="rounded-xl border border-[#604638]/15 bg-[#FAF4EC]/60 px-3.5 py-2.5 text-xs text-[#4A362B]">
                 {user?.created_at ? new Date(user.created_at).toLocaleString() : '—'}
               </p>
             </div>
 
             {error && (
-              <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-300">
+              <div className="rounded-xl border border-[#9E3A33]/35 bg-[#FDF0EE] px-3.5 py-2.5 text-xs text-[#9E3A33]">
                 {error}
               </div>
             )}
 
             {saved && (
-              <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-300">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+              <div className="flex items-center gap-2 rounded-xl border border-[#2F6B4F]/30 bg-[#EDF5F0] px-3.5 py-2.5 text-xs text-[#2F6B4F]">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#2F6B4F]" />
                 <span>Profile updated successfully.</span>
               </div>
             )}
@@ -95,7 +95,7 @@ export default function Profile() {
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-5 py-2.5 text-sm font-semibold text-slate-950"
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#604638] to-[#7A5947] px-5 py-2.5 text-sm font-semibold text-[#FFFDF9]"
             >
               {saving ? (
                 <>

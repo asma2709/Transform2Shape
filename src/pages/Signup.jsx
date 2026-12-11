@@ -69,28 +69,28 @@ export default function Signup() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#070B14] bg-grid-pattern px-4 py-12 text-slate-100">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#F5EFE6] bg-grid-pattern px-4 py-12 text-[#2C1E17]">
       <Link to="/" className="mb-6 flex items-center gap-2.5">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 shadow-lg shadow-cyan-500/20">
-          <Box className="h-5 w-5 text-slate-950" strokeWidth={2.2} />
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#604638] to-[#7A5947] shadow-lg shadow-[#604638]/15">
+          <Box className="h-5 w-5 text-[#FFFDF9]" strokeWidth={2.2} />
         </div>
-        <span className="text-lg font-semibold tracking-tight text-white">
-          Transform<span className="text-cyan-400">2Shape</span>
+        <span className="text-lg font-semibold tracking-tight text-[#2C1E17]">
+          Transform<span className="text-[#604638]">2Shape</span>
         </span>
       </Link>
 
-      <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-[#0D1322]/95 p-6 shadow-2xl sm:p-8">
-        <h1 className="text-xl font-bold text-white">Create your account</h1>
-        <p className="mt-1 text-xs text-slate-400">
+      <div className="w-full max-w-md rounded-2xl border border-[#604638]/15 bg-[#FFFDF9]/95 p-6 shadow-2xl sm:p-8">
+        <h1 className="text-xl font-bold text-[#2C1E17]">Create your account</h1>
+        <p className="mt-1 text-xs text-[#6E5649]">
           Start converting 2D object images into textured 3D GLB models.
         </p>
 
         {verificationSent ? (
-          <div className="mt-6 space-y-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs text-emerald-200">
+          <div className="mt-6 space-y-4 rounded-xl border border-[#2F6B4F]/30 bg-[#EDF5F0] p-4 text-xs text-[#2F6B4F]">
             <div className="flex items-start gap-2.5">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#2F6B4F]" />
               <div>
-                <p className="font-semibold text-emerald-300">Verify your email</p>
+                <p className="font-semibold text-[#2F6B4F]">Verify your email</p>
                 <p className="mt-1 leading-relaxed">
                   We sent a confirmation link to <span className="font-semibold">{email}</span>.
                   Confirm your email, then sign in.
@@ -99,7 +99,7 @@ export default function Signup() {
             </div>
             <Link
               to="/login"
-              className="inline-flex w-full items-center justify-center rounded-xl bg-emerald-500/20 px-4 py-2 font-semibold text-emerald-200 hover:bg-emerald-500/30"
+              className="inline-flex w-full items-center justify-center rounded-xl bg-[#DFEFE5] px-4 py-2 font-semibold text-[#2F6B4F] hover:bg-[#CFE6D8]"
             >
               Go to Login
             </Link>
@@ -107,7 +107,7 @@ export default function Signup() {
         ) : (
           <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
             <div>
-              <label htmlFor="signup-name" className="mb-1.5 block text-xs font-medium text-slate-300">
+              <label htmlFor="signup-name" className="mb-1.5 block text-xs font-medium text-[#4A362B]">
                 Full Name
               </label>
               <input
@@ -116,12 +116,12 @@ export default function Signup() {
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Alex Johnson"
-                className="w-full rounded-xl border border-slate-700/80 bg-slate-900/75 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 outline-none focus:border-cyan-500"
+                className="w-full rounded-xl border border-[#604638]/20 bg-[#FAF4EC]/85 px-3.5 py-2.5 text-sm text-[#2C1E17] placeholder-slate-500 outline-none focus:border-[#604638]"
               />
             </div>
 
             <div>
-              <label htmlFor="signup-email" className="mb-1.5 block text-xs font-medium text-slate-300">
+              <label htmlFor="signup-email" className="mb-1.5 block text-xs font-medium text-[#4A362B]">
                 Email Address
               </label>
               <input
@@ -131,12 +131,12 @@ export default function Signup() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full rounded-xl border border-slate-700/80 bg-slate-900/75 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 outline-none focus:border-cyan-500"
+                className="w-full rounded-xl border border-[#604638]/20 bg-[#FAF4EC]/85 px-3.5 py-2.5 text-sm text-[#2C1E17] placeholder-slate-500 outline-none focus:border-[#604638]"
               />
             </div>
 
             <div>
-              <label htmlFor="signup-password" className="mb-1.5 block text-xs font-medium text-slate-300">
+              <label htmlFor="signup-password" className="mb-1.5 block text-xs font-medium text-[#4A362B]">
                 Password (min. 8 characters)
               </label>
               <div className="relative">
@@ -147,13 +147,13 @@ export default function Signup() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Create a strong password"
-                  className="w-full rounded-xl border border-slate-700/80 bg-slate-900/75 px-3.5 py-2.5 pr-10 text-sm text-white placeholder-slate-500 outline-none focus:border-cyan-500"
+                  className="w-full rounded-xl border border-[#604638]/20 bg-[#FAF4EC]/85 px-3.5 py-2.5 pr-10 text-sm text-[#2C1E17] placeholder-slate-500 outline-none focus:border-[#604638]"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6E5649] hover:text-[#2C1E17]"
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -161,7 +161,7 @@ export default function Signup() {
             </div>
 
             <div>
-              <label htmlFor="signup-confirm" className="mb-1.5 block text-xs font-medium text-slate-300">
+              <label htmlFor="signup-confirm" className="mb-1.5 block text-xs font-medium text-[#4A362B]">
                 Confirm Password
               </label>
               <input
@@ -171,16 +171,16 @@ export default function Signup() {
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Re-enter your password"
-                className="w-full rounded-xl border border-slate-700/80 bg-slate-900/75 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 outline-none focus:border-cyan-500"
+                className="w-full rounded-xl border border-[#604638]/20 bg-[#FAF4EC]/85 px-3.5 py-2.5 text-sm text-[#2C1E17] placeholder-slate-500 outline-none focus:border-[#604638]"
               />
             </div>
 
-            <label className="flex items-start gap-2.5 text-xs text-slate-400">
+            <label className="flex items-start gap-2.5 text-xs text-[#6E5649]">
               <input
                 type="checkbox"
                 checked={acceptTerms}
                 onChange={(e) => setAcceptTerms(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-slate-700 bg-slate-900 text-cyan-500 focus:ring-cyan-500"
+                className="mt-0.5 h-4 w-4 rounded border-[#604638]/20 bg-[#FAF4EC] text-[#604638] focus:ring-[#C49A78]"
               />
               <span>
                 I agree to the Transform2Shape MVP Terms of Use and Privacy Policy.
@@ -188,7 +188,7 @@ export default function Signup() {
             </label>
 
             {error && (
-              <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-300">
+              <div className="rounded-xl border border-[#9E3A33]/35 bg-[#FDF0EE] px-3.5 py-2.5 text-xs text-[#9E3A33]">
                 {error}
               </div>
             )}
@@ -196,7 +196,7 @@ export default function Signup() {
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-cyan-500/20 transition-all hover:from-cyan-400 hover:to-blue-500 disabled:opacity-60"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#604638] to-[#7A5947] px-5 py-2.5 text-sm font-semibold text-[#FFFDF9] shadow-lg shadow-[#604638]/15 transition-all hover:from-[#4D372B] hover:to-[#604638] disabled:opacity-60"
             >
               {submitting ? (
                 <>
@@ -210,9 +210,9 @@ export default function Signup() {
           </form>
         )}
 
-        <p className="mt-6 text-center text-xs text-slate-400">
+        <p className="mt-6 text-center text-xs text-[#6E5649]">
           Already have an account?{' '}
-          <Link to="/login" className="font-semibold text-cyan-400 hover:text-cyan-300">
+          <Link to="/login" className="font-semibold text-[#604638] hover:text-[#604638]">
             Login
           </Link>
         </p>

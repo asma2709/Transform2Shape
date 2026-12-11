@@ -355,13 +355,13 @@ export default function CreateModel() {
   };
 
   return (
-    <div className="min-h-screen bg-[#070B14] bg-grid-pattern text-slate-100">
+    <div className="min-h-screen bg-[#F5EFE6] bg-grid-pattern text-[#2C1E17]">
       {user ? <AppNavbar /> : <Navbar />}
 
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
         <div>
-          <h1 className="text-2xl font-bold text-white">Create 3D Model</h1>
-          <p className="mt-1 text-sm text-slate-400">
+          <h1 className="text-2xl font-bold text-[#2C1E17]">Create 3D Model</h1>
+          <p className="mt-1 text-sm text-[#6E5649]">
             Upload a single object image, inspect OpenCV visual analysis, and reconstruct a 3D GLB.
           </p>
         </div>
@@ -377,36 +377,36 @@ export default function CreateModel() {
             />
 
             {analysis && (
-              <div className="rounded-2xl border border-slate-800 bg-[#0D1322]/90 p-5 shadow-xl space-y-4">
+              <div className="rounded-2xl border border-[#604638]/15 bg-[#FFFDF9]/95 p-5 shadow-xl space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <ScanSearch className="h-4 w-4 text-cyan-400" />
-                    <h2 className="text-sm font-semibold text-white">
+                    <ScanSearch className="h-4 w-4 text-[#604638]" />
+                    <h2 className="text-sm font-semibold text-[#2C1E17]">
                       2. Image Analysis &amp; Chair Features
                     </h2>
                   </div>
                   {analysis.foreground_coverage_pct != null && (
-                    <span className="rounded-full border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[10px] text-slate-300">
+                    <span className="rounded-full border border-[#604638]/20 bg-[#FAF4EC] px-2 py-0.5 font-mono text-[10px] text-[#4A362B]">
                       FG: {analysis.foreground_coverage_pct}%
                     </span>
                   )}
                 </div>
 
-                <p className="text-xs leading-relaxed text-slate-300">
+                <p className="text-xs leading-relaxed text-[#4A362B]">
                   {analysis.object_description}
                 </p>
 
                 {analysis.semantic_recognition_available && analysis.object_name && (
                   <div className="grid grid-cols-2 gap-2.5 text-xs">
-                    <div className="rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-2">
-                      <span className="text-[10px] uppercase text-cyan-300">Detected Category</span>
-                      <p className="font-semibold text-white">
+                    <div className="rounded-lg border border-[#C49A78]/40 bg-[#C49A78]/15 px-3 py-2">
+                      <span className="text-[10px] uppercase text-[#604638]">Detected Category</span>
+                      <p className="font-semibold text-[#2C1E17]">
                         {analysis.object_category || 'Object'}
                       </p>
                     </div>
-                    <div className="rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-2">
-                      <span className="text-[10px] uppercase text-cyan-300">Detected Object</span>
-                      <p className="font-semibold text-white">
+                    <div className="rounded-lg border border-[#C49A78]/40 bg-[#C49A78]/15 px-3 py-2">
+                      <span className="text-[10px] uppercase text-[#604638]">Detected Object</span>
+                      <p className="font-semibold text-[#2C1E17]">
                         {analysis.object_name}
                         {analysis.confidence ? ` (${analysis.confidence}%)` : ''}
                       </p>
@@ -415,37 +415,37 @@ export default function CreateModel() {
                 )}
 
                 <div className="grid grid-cols-2 gap-2.5 text-xs">
-                  <div className="rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2">
-                    <span className="text-[10px] uppercase text-slate-400">Resolution</span>
-                    <p className="font-mono font-semibold text-slate-200">
+                  <div className="rounded-lg border border-[#604638]/15 bg-[#FAF4EC]/75 px-3 py-2">
+                    <span className="text-[10px] uppercase text-[#6E5649]">Resolution</span>
+                    <p className="font-mono font-semibold text-[#2C1E17]">
                       {analysis.width} × {analysis.height}
                     </p>
                   </div>
-                  <div className="rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2">
-                    <span className="text-[10px] uppercase text-slate-400">Image Quality</span>
-                    <p className="font-semibold text-slate-200">
+                  <div className="rounded-lg border border-[#604638]/15 bg-[#FAF4EC]/75 px-3 py-2">
+                    <span className="text-[10px] uppercase text-[#6E5649]">Image Quality</span>
+                    <p className="font-semibold text-[#2C1E17]">
                       {analysis.image_quality || 'Good'}
                     </p>
                   </div>
-                  <div className="rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2">
-                    <span className="text-[10px] uppercase text-slate-400">Brightness</span>
-                    <p className="font-semibold text-slate-200">{analysis.brightness}</p>
+                  <div className="rounded-lg border border-[#604638]/15 bg-[#FAF4EC]/75 px-3 py-2">
+                    <span className="text-[10px] uppercase text-[#6E5649]">Brightness</span>
+                    <p className="font-semibold text-[#2C1E17]">{analysis.brightness}</p>
                   </div>
-                  <div className="rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2">
-                    <span className="text-[10px] uppercase text-slate-400">Detail</span>
-                    <p className="font-semibold text-slate-200">{analysis.edge_complexity}</p>
+                  <div className="rounded-lg border border-[#604638]/15 bg-[#FAF4EC]/75 px-3 py-2">
+                    <span className="text-[10px] uppercase text-[#6E5649]">Detail</span>
+                    <p className="font-semibold text-[#2C1E17]">{analysis.edge_complexity}</p>
                   </div>
                 </div>
 
                 {analysis.dominant_colors?.length > 0 && (
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] text-slate-400">Foreground Colors:</span>
+                    <span className="text-[11px] text-[#6E5649]">Foreground Colors:</span>
                     <div className="flex items-center gap-1.5">
                       {analysis.dominant_colors.map((hex) => (
                         <span
                           key={hex}
                           title={hex}
-                          className="h-4 w-4 rounded-full border border-slate-600"
+                          className="h-4 w-4 rounded-full border border-[#604638]/25"
                           style={{ backgroundColor: hex }}
                         />
                       ))}
@@ -454,8 +454,8 @@ export default function CreateModel() {
                 )}
 
                 {analysis.chair_features && (
-                  <div className="border-t border-slate-800/80 pt-3">
-                    <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-cyan-300">
+                  <div className="border-t border-[#604638]/15 pt-3">
+                    <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-[#604638]">
                       Chair Feature Analysis
                     </h3>
                     <dl className="grid grid-cols-1 gap-2 text-xs">
@@ -473,12 +473,12 @@ export default function CreateModel() {
                       ].map(([label, val]) => (
                         <div
                           key={label}
-                          className="rounded-lg border border-slate-800/80 bg-slate-900/50 px-3 py-2"
+                          className="rounded-lg border border-[#604638]/15 bg-[#FAF4EC]/70 px-3 py-2"
                         >
-                          <dt className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
+                          <dt className="text-[10px] font-medium uppercase tracking-wide text-[#6E5649]">
                             {label}
                           </dt>
-                          <dd className="mt-0.5 text-slate-200">{val}</dd>
+                          <dd className="mt-0.5 text-[#2C1E17]">{val}</dd>
                         </div>
                       ))}
                     </dl>
