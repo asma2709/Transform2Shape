@@ -163,9 +163,22 @@ export default function CreateModel() {
 
   const startStatusPolling = (activeJobId, runId) => {
     stopPolling();
+    const startedAt = Date.now();
+    const MAX_POLL_DURATION_MS = 10 * 60 * 1000;
 
     const pollOnce = async () => {
       if (activeRunIdRef.current !== runId) return;
+
+      if (Date.now() - startedAt > MAX_POLL_DURATION_MS) {
+        stopPolling();
+        const timeoutMsg =
+          '3D reconstruction timed out while waiting for the backend job. Please check the backend / AI worker and retry.';
+        setStatus('failed');
+        setStatusMessage('');
+        setErrorMessage(timeoutMsg);
+        showToast('error', timeoutMsg);
+        return;
+      }
 
       try {
         const data = await getGenerationStatus(activeJobId);

@@ -11,9 +11,11 @@ class HealthResponse(BaseModel):
     service: str
     ai_model_configured: bool
     ai_model_backend: str
+    remote_ai_configured: bool = False
     auth_configured: bool
     database_configured: bool
     persistence_mode: str
+    storage_mode: str = "local"
 
 
 class ChairFeatures(BaseModel):
@@ -39,6 +41,7 @@ class ImageAnalysisResult(BaseModel):
     edge_complexity: str
     foreground_coverage_pct: Optional[float] = None
     semantic_recognition_available: bool = False
+    is_chair_detected: bool = False
     object_category: Optional[str] = None
     object_name: Optional[str] = None
     confidence: Optional[float] = None

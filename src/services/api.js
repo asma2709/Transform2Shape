@@ -41,6 +41,9 @@ export function normalizeApiError(error, fallbackMessage = 'An unexpected error 
   }
 
   const { status, data } = error.response;
+  if (typeof data === 'string' && data.toLowerCase().includes('<!doctype html')) {
+    return 'Frontend is not connected to the FastAPI backend. Set VITE_API_BASE_URL in Vercel to your Render backend URL and redeploy.';
+  }
   const detail =
     (typeof data === 'string' && data) ||
     data?.detail ||

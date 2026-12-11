@@ -53,7 +53,11 @@ model.to(device)
 model.eval()
 
 
-def _preprocess_for_triposr(pil_image: Image.Image, max_dim: int = 512) -> Image.Image:
+def _preprocess_for_triposr(
+    pil_image: Image.Image,
+    max_dim: int = 512,
+    foreground_ratio: float = 0.85,
+) -> Image.Image:
     rgb = pil_image.convert("RGB")
     w, h = rgb.size
     longest = max(w, h)
@@ -64,8 +68,21 @@ def _preprocess_for_triposr(pil_image: Image.Image, max_dim: int = 512) -> Image
     if rembg is not None:
         rgba = rembg.remove(rgb)
         if isinstance(rgba, Image.Image) and rgba.mode == "RGBA":
-            bg = Image.new("RGBA", rgba.size, (127, 127, 127, 255))
-            return Image.alpha_composite(bg, rgba).convert("RGB")
+            import numpy as np
+
+            alpha = np.array(rgba.getchannel("A"))
+            ys, xs = np.where(alpha > 16)
+            if len(xs) > 20 and len(ys) > 20:
+                rgba = rgba.crop((int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1))
+            cw, ch = rgba.size
+            max_fg = max(1, int(round(max_dim * foreground_ratio)))
+            fg_scale = min(max_fg / max(cw, 1), max_fg / max(ch, 1))
+            nw = max(1, int(round(cw * fg_scale)))
+            nh = max(1, int(round(ch * fg_scale)))
+            resized = rgba.resize((nw, nh), Image.Resampling.LANCZOS)
+            bg = Image.new("RGBA", (max_dim, max_dim), (127, 127, 127, 255))
+            bg.paste(resized, ((max_dim - nw) // 2, (max_dim - nh) // 2), resized)
+            return bg.convert("RGB")
     return rgb
 
 

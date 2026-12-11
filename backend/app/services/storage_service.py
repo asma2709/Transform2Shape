@@ -24,6 +24,10 @@ class StorageService:
         self._lock = threading.Lock()
         self._images: dict[str, Path] = {}
 
+    @property
+    def storage_mode(self) -> str:
+        return "supabase" if settings.is_supabase_storage_configured else "local"
+
     def _storage_headers(self, content_type: Optional[str] = None) -> dict[str, str]:
         key = settings.supabase_service_role_key.strip()
         headers = {

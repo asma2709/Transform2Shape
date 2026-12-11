@@ -394,6 +394,14 @@ def analyze_image(image_path: Path, run_classifier: bool = True) -> ImageAnalysi
             "(semantic AI object recognizer unavailable)."
         )
 
+    is_chair = bool(
+        semantic_available
+        and (
+            (object_name or "").lower() == "chair"
+            or (object_category or "").lower() == "furniture"
+        )
+    )
+
     return ImageAnalysisResult(
         width=width,
         height=height,
@@ -404,6 +412,7 @@ def analyze_image(image_path: Path, run_classifier: bool = True) -> ImageAnalysi
         edge_complexity=edge_complexity,
         foreground_coverage_pct=fg_coverage,
         semantic_recognition_available=semantic_available,
+        is_chair_detected=is_chair,
         object_category=object_category,
         object_name=object_name,
         confidence=confidence,

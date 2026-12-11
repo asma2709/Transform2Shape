@@ -63,11 +63,41 @@ def clear_cached_model() -> None:
         _cached_triposr_device = None
 
 
+def _center_foreground_on_square(
+    rgba: Image.Image,
+    target_size: int = 512,
+    foreground_ratio: float = 0.85,
+) -> Image.Image:
+    """
+    Crop tightly around the chair's non-transparent foreground and center it
+    onto a neutral 50% gray square canvas, matching TripoSR's training framing.
+    """
+    alpha = np.array(rgba.getchannel("A"))
+    ys, xs = np.where(alpha > 16)
+    if len(xs) > 20 and len(ys) > 20:
+        rgba = rgba.crop((int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1))
+
+    cw, ch = rgba.size
+    max_fg = max(1, int(round(target_size * foreground_ratio)))
+    scale = min(max_fg / max(cw, 1), max_fg / max(ch, 1))
+    new_w = max(1, int(round(cw * scale)))
+    new_h = max(1, int(round(ch * scale)))
+    resized = rgba.resize((new_w, new_h), Image.Resampling.LANCZOS)
+
+    canvas = Image.new("RGBA", (target_size, target_size), (127, 127, 127, 255))
+    offset_x = (target_size - new_w) // 2
+    offset_y = (target_size - new_h) // 2
+    canvas.paste(resized, (offset_x, offset_y), resized)
+    return canvas.convert("RGB")
+
+
 def preprocess_image(image_path: Path, max_dimension: int = 512) -> Image.Image:
     """
-    Load and preprocess the input image using OpenCV and Pillow.
-    Resizes to `max_dimension` to bound GPU memory, removes background if `rembg`
-    is installed, and composites onto a neutral gray background for TripoSR.
+    Chair-focused preprocessing pipeline using OpenCV, Pillow, and rembg:
+    1. Load and validate RGB image via OpenCV.
+    2. Resize longest edge to `max_dimension`.
+    3. Remove background via `rembg` (if installed) and center the chair on a
+       512x512 neutral 50% gray canvas for optimal TripoSR reconstruction.
     """
     bgr = cv2.imread(str(image_path), cv2.IMREAD_COLOR)
     if bgr is None:
@@ -87,16 +117,35 @@ def preprocess_image(image_path: Path, max_dimension: int = 512) -> Image.Image:
 
     pil_image = Image.fromarray(rgb)
 
-    # Optional background removal via rembg (recommended for TripoSR quality)
     try:
         rembg_module = importlib.import_module("rembg")
-        rgba = rembg_module.remove(pil_image)
+        session = rembg_module.new_session("u2netp")
+        rgba = rembg_module.remove(pil_image, session=session)
         if isinstance(rgba, Image.Image) and rgba.mode == "RGBA":
-            bg = Image.new("RGBA", rgba.size, (127, 127, 127, 255))
-            composited = Image.alpha_composite(bg, rgba).convert("RGB")
-            return composited
+            return _center_foreground_on_square(rgba, target_size=max_dimension)
     except ImportError:
         pass
+    except Exception:
+        # Fallback to OpenCV border-distance foreground mask if ONNXRuntime runs out of memory
+        h_s, w_s = rgb.shape[:2]
+        bgr_s = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+        border = np.concatenate(
+            [
+                bgr_s[: max(2, h_s // 15), :, :].reshape(-1, 3),
+                bgr_s[-max(2, h_s // 15) :, :, :].reshape(-1, 3),
+                bgr_s[:, : max(2, w_s // 15), :].reshape(-1, 3),
+                bgr_s[:, -max(2, w_s // 15) :, :].reshape(-1, 3),
+            ],
+            axis=0,
+        )
+        bg_med = np.median(border, axis=0)
+        dist = np.linalg.norm(bgr_s.astype(np.float32) - bg_med.astype(np.float32), axis=2)
+        mask = (dist > 24.0).astype(np.uint8) * 255
+        rgba_arr = np.dstack([rgb, mask])
+        return _center_foreground_on_square(
+            Image.fromarray(rgba_arr, mode="RGBA"),
+            target_size=max_dimension,
+        )
 
     return pil_image
 
@@ -303,13 +352,27 @@ def _run_remote_triposr_inference(image_path: Path, output_glb_path: Path) -> No
 
 
 def validate_generated_glb(glb_path: Path) -> None:
-    """Verify the generated GLB file exists, is non-empty, and loads via Trimesh."""
+    """
+    Verify the generated GLB file exists, is a valid binary glTF (`b'glTF'`),
+    and contains non-empty 3D mesh geometry (vertices and faces) via Trimesh.
+    """
     if not glb_path.is_file() or glb_path.stat().st_size == 0:
         raise RuntimeError("AI inference finished without producing a valid GLB file.")
+
+    with glb_path.open("rb") as f:
+        header = f.read(4)
+    if header != b"glTF":
+        raise RuntimeError("Generated output does not have a valid binary glTF header.")
 
     loaded = trimesh.load(str(glb_path), file_type="glb")
     if loaded is None:
         raise RuntimeError("Generated GLB file could not be parsed by Trimesh.")
+
+    mesh = loaded.to_geometry() if isinstance(loaded, trimesh.Scene) else loaded
+    if not hasattr(mesh, "vertices") or len(mesh.vertices) < 4:
+        raise RuntimeError("Generated GLB contains insufficient 3D vertex geometry.")
+    if not hasattr(mesh, "faces") or len(mesh.faces) < 4:
+        raise RuntimeError("Generated GLB contains insufficient 3D face geometry.")
 
 
 def generate_3d_from_image(image_path: Path, output_glb_path: Path) -> Path:
@@ -318,10 +381,17 @@ def generate_3d_from_image(image_path: Path, output_glb_path: Path) -> Path:
     from a 2D object image. Never creates fake or placeholder 3D models.
     """
     if not is_ai_model_configured():
+        backend_mode = settings.ai_model_backend.strip().lower()
+        if backend_mode == "remote_triposr" and not settings.remote_ai_url.strip():
+            raise ModelNotConfiguredError(
+                "Remote AI 3D reconstruction endpoint is not configured yet. "
+                "Set REMOTE_AI_URL in your backend environment variables (Render or backend/.env) "
+                "to your active Cloud GPU TripoSR /predict URL."
+            )
         raise ModelNotConfiguredError(
             "AI 3D reconstruction model is not configured yet. "
-            "Set AI_MODEL_BACKEND=triposr (local) or AI_MODEL_BACKEND=remote_triposr (Cloud GPU) "
-            "in backend/.env."
+            "For shared cloud deployment, set AI_MODEL_BACKEND=remote_triposr and REMOTE_AI_URL "
+            "on your Render backend (or AI_MODEL_BACKEND=triposr in backend/.env for local inference)."
         )
 
     backend = settings.ai_model_backend.strip().lower()

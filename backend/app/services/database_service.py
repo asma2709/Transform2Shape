@@ -47,9 +47,35 @@ class DatabaseService:
                 data = json.loads(self._local_db_path.read_text(encoding="utf-8"))
                 self._projects = data.get("projects", {})
                 self._jobs = data.get("jobs", {})
+                self.fail_stale_jobs()
             except (OSError, json.JSONDecodeError):
                 self._projects = {}
                 self._jobs = {}
+
+    def fail_stale_jobs(self) -> int:
+        """Mark any orphaned queued/processing local jobs as failed on startup."""
+        updated = 0
+        now_iso = _utc_now_iso()
+        for job in self._jobs.values():
+            if job.get("status") in {"queued", "processing"}:
+                job["status"] = "failed"
+                job["current_stage"] = "Failed"
+                job["error_message"] = (
+                    "Server restarted while job was in progress. Please retry."
+                )
+                job["completed_at"] = now_iso
+                job["updated_at"] = now_iso
+                updated += 1
+                project_id = job.get("project_id")
+                if project_id and project_id in self._projects:
+                    proj = self._projects[project_id]
+                    if proj.get("status") in {"queued", "processing"}:
+                        proj["status"] = "failed"
+                        proj["error_message"] = job["error_message"]
+                        proj["updated_at"] = now_iso
+        if updated:
+            self._save_local_db()
+        return updated
 
     def _save_local_db(self) -> None:
         payload = {"projects": self._projects, "jobs": self._jobs}
